@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Heart, ShoppingCart } from "lucide-react";
 
 import useCartStore from "../store/cartStore";
@@ -7,11 +8,12 @@ import useWishlistStore from "../store/wishlistStore";
 import useToastStore from "../store/toastStore";
 import useAuthStore from "../store/authStore";
 
+import { getProductById } from "../api/productApi";
+
 const ProductDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState("");
 
@@ -41,66 +43,33 @@ const ProductDetails = () => {
 
   const saleProductIds = [1, 3, 5, 7, 9];
 
-  // Fetch product
-  useEffect(() => {
-    let cancelled = false;
+  // Fetch product by numeric ID from MongoDB
+  const {
+    data: product,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["products", Number(id)],
+    queryFn: () => getProductById(id),
+    enabled: /^\d+$/.test(id || "") && Number(id) > 0,
+  });
 
-    const fetchProduct = async () => {
-      setProduct(null);
-
-      try {
-        const savedProducts =
-          localStorage.getItem("products");
-
-        if (savedProducts) {
-          const saved = JSON.parse(savedProducts);
-
-          const foundProduct = saved.find(
-            (item) => item.id === Number(id)
-          );
-
-          if (foundProduct) {
-            if (!cancelled) {
-              setProduct(foundProduct);
-            }
-
-            return;
-          }
-        }
-
-        const response = await fetch(
-          `https://dummyjson.com/products/${id}`
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch product");
-        }
-
-        const data = await response.json();
-
-        if (!cancelled) {
-          setProduct(data);
-        }
-      } catch (error) {
-        console.error(error);
-
-        if (!cancelled) {
-          setProduct(null);
-        }
-      }
-    };
-
-    fetchProduct();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  if (!product) {
+  // Loading state
+  if (isLoading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <p>Loading product...</p>
+      </div>
+    );
+  }
+
+  // Product not found or request failed
+  if (isError || !product) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <p className="text-gray-500">
+          Product not found.
+        </p>
       </div>
     );
   }
@@ -110,6 +79,12 @@ const ProductDetails = () => {
   const salePrice = isSale
     ? product.price * 0.8
     : product.price;
+
+  const productImage =
+    product.image ||
+    product.thumbnail ||
+    product.images?.[0] ||
+    "";
 
   // Add to cart
   const handleAddToCart = () => {
@@ -123,7 +98,11 @@ const ProductDetails = () => {
       return;
     }
 
-    addToCart(product, quantity);
+    addToCart({
+      ...product,
+      quantity,
+      selectedSize,
+    });
 
     showToast("Added to cart", "success");
   };
@@ -140,9 +119,7 @@ const ProductDetails = () => {
       return;
     }
 
-    // The wishlist store handles both the update
-    // and the corresponding toast notification.
-    toggleWishlist(product);
+  toggleWishlist(product);
   };
 
   return (
@@ -150,15 +127,17 @@ const ProductDetails = () => {
       <div className="grid grid-cols-1 gap-12 md:grid-cols-2">
         {/* Product Image */}
         <div className="relative flex min-h-[500px] items-center justify-center rounded-2xl bg-gray-100 p-10">
-          <img
-            src={
-              product.image ||
-              product.thumbnail ||
-              product.images?.[0]
-            }
-            alt={product.title}
-            className="max-h-[450px] w-full object-contain"
-          />
+          {productImage ? (
+            <img
+              src={productImage}
+              alt={product.title}
+              className="max-h-[450px] w-full object-contain"
+            />
+          ) : (
+            <p className="text-gray-400">
+              No image available
+            </p>
+          )}
 
           {/* Wishlist */}
           <button
@@ -211,7 +190,7 @@ const ProductDetails = () => {
           </div>
 
           <p className="mt-6 leading-7 text-gray-600">
-            {product.description}
+            {product.description || "No description available."}
           </p>
 
           {/* Size */}
@@ -221,23 +200,19 @@ const ProductDetails = () => {
             </h3>
 
             <div className="flex gap-3">
-              {["S", "M", "L", "XL"].map(
-                (size) => (
-                  <button
-                    key={size}
-                    onClick={() =>
-                      setSelectedSize(size)
-                    }
-                    className={`rounded-lg border px-5 py-2 ${
-                      selectedSize === size
-                        ? "border-black bg-black text-white"
-                        : "border-gray-300 hover:border-black"
-                    }`}
-                  >
-                    {size}
-                  </button>
-                )
-              )}
+              {["S", "M", "L", "XL"].map((size) => (
+                <button
+                  key={size}
+                  onClick={() => setSelectedSize(size)}
+                  className={`rounded-lg border px-5 py-2 ${
+                    selectedSize === size
+                      ? "border-black bg-black text-white"
+                      : "border-gray-300 hover:border-black"
+                  }`}
+                >
+                  {size}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -250,9 +225,7 @@ const ProductDetails = () => {
             <div className="flex w-fit items-center rounded-lg border">
               <button
                 onClick={() =>
-                  setQuantity((q) =>
-                    Math.max(1, q - 1)
-                  )
+                  setQuantity((q) => Math.max(1, q - 1))
                 }
                 className="px-4 py-2 text-lg"
               >

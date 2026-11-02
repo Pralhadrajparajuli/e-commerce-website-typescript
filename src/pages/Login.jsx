@@ -6,11 +6,11 @@ import useAuthStore from "../store/authStore";
 const Login = () => {
   const navigate = useNavigate();
 
-  // Zustand: Authentication
+  // Zustand authentication
   const login = useAuthStore((state) => state.login);
   const register = useAuthStore((state) => state.register);
 
-  // Login or register
+  // Login or register mode
   const [mode, setMode] = useState("login");
 
   const [name, setName] = useState("");
@@ -19,42 +19,47 @@ const Login = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  // Handle login and registration
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     setError("");
 
-    // LOGIN
-    if (mode === "login") {
-      const result = login(email, password);
+    // Check password confirmation
+    if (mode === "register" && password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    if (mode === "register" && password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      let result;
+
+      // Login
+      if (mode === "login") {
+        result = await login(email, password);
+      } else {
+        // Register
+        result = await register(name, email, password);
+      }
 
       if (result.success) {
         navigate("/");
       } else {
         setError(result.message);
       }
-
-      return;
-    }
-
-    // REGISTER
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-
-    const result = register(name, email, password);
-
-    if (result.success) {
-      navigate("/");
-    } else {
-      setError(result.message);
+    } catch (error) {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -164,7 +169,7 @@ const Login = () => {
             />
           </div>
 
-          {/* CONFIRM PASSWORD - ONLY FOR REGISTER */}
+          {/* CONFIRM PASSWORD */}
           {mode === "register" && (
             <div>
               <label className="mb-2 block text-sm font-medium">
@@ -185,9 +190,14 @@ const Login = () => {
           {/* SUBMIT */}
           <button
             type="submit"
-            className="w-full rounded-lg bg-black px-4 py-3 font-semibold text-white transition hover:bg-gray-800"
+            disabled={loading}
+            className="w-full rounded-lg bg-black px-4 py-3 font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {mode === "login" ? "Sign In" : "Create Account"}
+            {loading
+              ? "Please wait..."
+              : mode === "login"
+                ? "Sign In"
+                : "Create Account"}
           </button>
         </form>
 

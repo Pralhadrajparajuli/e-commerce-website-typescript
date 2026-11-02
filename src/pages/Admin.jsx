@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 
 import {
   LayoutDashboard,
@@ -11,12 +12,18 @@ import {
   Edit,
   X,
 } from "lucide-react";
-import { getProducts } from "../api/productApi";
+
+import {
+  getProducts,
+  addProduct,
+  updateProduct,
+  deleteProduct,
+} from "../api/productApi";
 
 const Admin = () => {
   const queryClient = useQueryClient();
 
-  // Fetch products using TanStack Query
+  // Fetch products from MongoDB using TanStack Query
   const {
     data: products = [],
     isLoading: loading,
@@ -29,7 +36,6 @@ const Admin = () => {
 
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
-
   const [error, setError] = useState("");
 
   const [showForm, setShowForm] = useState(false);
@@ -46,7 +52,7 @@ const Admin = () => {
     description: "",
   });
 
-  // Load orders and registered users
+  // Load orders and registered users from localStorage
   useEffect(() => {
     try {
       const savedOrders = localStorage.getItem("orders");
@@ -68,16 +74,6 @@ const Admin = () => {
     }
   }, []);
 
-  // Update form fields
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setForm((previousForm) => ({
-      ...previousForm,
-      [name]: value,
-    }));
-  };
-
   // Reset form
   const resetForm = () => {
     setForm({
@@ -92,59 +88,107 @@ const Admin = () => {
     setShowForm(false);
   };
 
-  // Save updated products to TanStack Query and localStorage
-const saveProducts = (updatedProducts) => {
-  // Save products permanently in this browser's localStorage
-  localStorage.setItem(
-    "products",
-    JSON.stringify(updatedProducts)
-  );
+  // Add product mutation
+  const addProductMutation = useMutation({
+    mutationFn: addProduct,
 
-  // Update the shared TanStack Query cache
-  queryClient.setQueryData(
-    ["products"],
-    updatedProducts
-  );
-};
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["products"],
+      });
 
-  // Add product
+      resetForm();
+      setError("");
+    },
+
+    onError: (error) => {
+      setError(error.message || "Failed to add product.");
+    },
+  });
+
+  // Update product mutation
+  const updateProductMutation = useMutation({
+    mutationFn: ({ id, product }) => updateProduct(id, product),
+
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["products"],
+      });
+
+      resetForm();
+      setError("");
+    },
+
+    onError: (error) => {
+      setError(error.message || "Failed to update product.");
+    },
+  });
+
+  // Delete product mutation
+  const deleteProductMutation = useMutation({
+    mutationFn: deleteProduct,
+
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["products"],
+      });
+
+      setError("");
+    },
+
+    onError: (error) => {
+      setError(error.message || "Failed to delete product.");
+    },
+  });
+
+  // Update form fields
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((previousForm) => ({
+      ...previousForm,
+      [name]: value,
+    }));
+  };
+
+  // Validate product form
+  const validateForm = () => {
+    if (!form.title.trim() || !form.price || !form.category.trim()) {
+      setError("Please fill in title, price and category.");
+      return false;
+    }
+
+    if (!Number.isFinite(Number(form.price)) || Number(form.price) <= 0) {
+      setError("Price must be greater than zero.");
+      return false;
+    }
+
+    return true;
+  };
+
+  // Add product to MongoDB
   const handleAddProduct = (e) => {
     e.preventDefault();
 
-    if (
-      !form.title.trim() ||
-      !form.price ||
-      !form.category.trim()
-    ) {
-      setError("Please fill in title, price and category.");
-      return;
-    }
-
-    if (Number(form.price) <= 0) {
-      setError("Price must be greater than zero.");
+    if (!validateForm()) {
       return;
     }
 
     const newProduct = {
-      id: Date.now(),
       title: form.title.trim(),
       price: Number(form.price),
       category: form.category.trim(),
       description: form.description.trim(),
+      image: form.image.trim(),
       thumbnail: form.image.trim(),
       images: form.image.trim() ? [form.image.trim()] : [],
-      image: form.image.trim(),
     };
 
-    const updatedProducts = [newProduct, ...products];
-
-    saveProducts(updatedProducts);
-
-    resetForm();
     setError("");
+    addProductMutation.mutate(newProduct);
   };
 
-  // Start editing product
+  // Start editing a product
   const handleEdit = (product) => {
     setEditingProduct(product);
 
@@ -152,11 +196,7 @@ const saveProducts = (updatedProducts) => {
       title: product.title || "",
       price: product.price ?? "",
       category: product.category || "",
-      image:
-        product.image ||
-        product.thumbnail ||
-        product.images?.[0] ||
-        "",
+      image: product.image || product.thumbnail || product.images?.[0] || "",
       description: product.description || "",
     });
 
@@ -164,21 +204,11 @@ const saveProducts = (updatedProducts) => {
     setError("");
   };
 
-  // Update product
+  // Update product in MongoDB
   const handleUpdateProduct = (e) => {
     e.preventDefault();
 
-    if (
-      !form.title.trim() ||
-      !form.price ||
-      !form.category.trim()
-    ) {
-      setError("Please fill in title, price and category.");
-      return;
-    }
-
-    if (Number(form.price) <= 0) {
-      setError("Price must be greater than zero.");
+    if (!validateForm()) {
       return;
     }
 
@@ -187,51 +217,39 @@ const saveProducts = (updatedProducts) => {
       return;
     }
 
-    const updatedProducts = products.map((product) => {
-      if (product.id === editingProduct.id) {
-        return {
-          ...product,
-          title: form.title.trim(),
-          price: Number(form.price),
-          category: form.category.trim(),
-          description: form.description.trim(),
-          image: form.image.trim(),
-          thumbnail: form.image.trim(),
-          images: form.image.trim()
-            ? [form.image.trim()]
-            : [],
-        };
-      }
+    const updatedProduct = {
+      title: form.title.trim(),
+      price: Number(form.price),
+      category: form.category.trim(),
+      description: form.description.trim(),
+      image: form.image.trim(),
+      thumbnail: form.image.trim(),
+      images: form.image.trim() ? [form.image.trim()] : [],
+    };
 
-      return product;
-    });
-
-    saveProducts(updatedProducts);
-
-    resetForm();
     setError("");
+
+    updateProductMutation.mutate({
+      id: editingProduct.id,
+      product: updatedProduct,
+    });
   };
 
-  // Delete product
+  // Delete product from MongoDB
   const handleDelete = (id) => {
     const confirmDelete = window.confirm(
-      "Are you sure you want to delete this product?"
+      "Are you sure you want to delete this product?",
     );
 
     if (!confirmDelete) {
       return;
     }
 
-    const updatedProducts = products.filter(
-      (product) => product.id !== id
-    );
-
-    saveProducts(updatedProducts);
-
     setError("");
+    deleteProductMutation.mutate(id);
   };
 
-  // Change order status
+  // Update order status in localStorage
   const updateOrderStatus = (orderId, newStatus) => {
     const updatedOrders = orders.map((order) => {
       if (order.id === orderId) {
@@ -246,11 +264,28 @@ const saveProducts = (updatedProducts) => {
 
     setOrders(updatedOrders);
 
-    localStorage.setItem(
-      "orders",
-      JSON.stringify(updatedOrders)
-    );
+    localStorage.setItem("orders", JSON.stringify(updatedOrders));
   };
+
+  // Delete order from localStorage
+  const handleDeleteOrder = (orderId) => {
+    const confirmDelete = window.confirm(
+      "Are you sure you want to delete this order?",
+    );
+
+    if (!confirmDelete) {
+      return;
+    }
+
+    const updatedOrders = orders.filter((order) => order.id !== orderId);
+
+    setOrders(updatedOrders);
+
+    localStorage.setItem("orders", JSON.stringify(updatedOrders));
+  };
+
+  const isSaving =
+    addProductMutation.isPending || updateProductMutation.isPending;
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -258,17 +293,12 @@ const saveProducts = (updatedProducts) => {
         {/* Sidebar */}
         <aside className="w-64 shrink-0 rounded-xl bg-white p-4 shadow-sm">
           <div className="mb-6 px-3">
-            <h1 className="text-xl font-bold text-gray-900">
-              Admin Panel
-            </h1>
+            <h1 className="text-xl font-bold text-gray-900">Admin Panel</h1>
 
-            <p className="mt-1 text-sm text-gray-500">
-              TechStore
-            </p>
+            <p className="mt-1 text-sm text-gray-500">TechStore</p>
           </div>
 
           <nav className="space-y-2">
-            {/* Dashboard */}
             <button
               onClick={() => {
                 setActiveSection("dashboard");
@@ -284,7 +314,6 @@ const saveProducts = (updatedProducts) => {
               Dashboard
             </button>
 
-            {/* Products */}
             <button
               onClick={() => {
                 setActiveSection("products");
@@ -300,7 +329,6 @@ const saveProducts = (updatedProducts) => {
               Products
             </button>
 
-            {/* Orders */}
             <button
               onClick={() => {
                 setActiveSection("orders");
@@ -316,7 +344,6 @@ const saveProducts = (updatedProducts) => {
               Orders
             </button>
 
-            {/* Users */}
             <button
               onClick={() => {
                 setActiveSection("users");
@@ -349,15 +376,11 @@ const saveProducts = (updatedProducts) => {
                 </p>
               </div>
 
-              {/* Dashboard Cards */}
               <div className="grid gap-5 md:grid-cols-3">
-                {/* Products Card */}
                 <div className="rounded-xl bg-white p-6 shadow-sm">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm text-gray-500">
-                        Total Products
-                      </p>
+                      <p className="text-sm text-gray-500">Total Products</p>
 
                       <h2 className="mt-2 text-3xl font-bold">
                         {products.length}
@@ -370,13 +393,10 @@ const saveProducts = (updatedProducts) => {
                   </div>
                 </div>
 
-                {/* Users Card */}
                 <div className="rounded-xl bg-white p-6 shadow-sm">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm text-gray-500">
-                        Total Users
-                      </p>
+                      <p className="text-sm text-gray-500">Total Users</p>
 
                       <h2 className="mt-2 text-3xl font-bold">
                         {users.length}
@@ -389,13 +409,10 @@ const saveProducts = (updatedProducts) => {
                   </div>
                 </div>
 
-                {/* Orders Card */}
                 <div className="rounded-xl bg-white p-6 shadow-sm">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm text-gray-500">
-                        Total Orders
-                      </p>
+                      <p className="text-sm text-gray-500">Total Orders</p>
 
                       <h2 className="mt-2 text-3xl font-bold">
                         {orders.length}
@@ -418,9 +435,7 @@ const saveProducts = (updatedProducts) => {
                 <div className="flex items-center gap-3">
                   <Package size={22} />
 
-                  <h2 className="text-xl font-bold">
-                    Product Management
-                  </h2>
+                  <h2 className="text-xl font-bold">Product Management</h2>
                 </div>
 
                 <button
@@ -447,10 +462,12 @@ const saveProducts = (updatedProducts) => {
 
               {(error || isError) && (
                 <div className="mb-5 rounded-lg bg-red-100 px-4 py-3 text-red-700">
-                  {error ||
-                    queryError?.message ||
-                    "Unable to load products."}
+                  {error || queryError?.message || "Unable to load products."}
                 </div>
+              )}
+
+              {(isSaving || deleteProductMutation.isPending) && (
+                <p className="mb-4 text-sm text-gray-500">Saving changes...</p>
               )}
 
               {/* Add/Edit Form */}
@@ -458,12 +475,11 @@ const saveProducts = (updatedProducts) => {
                 <div className="mb-8 rounded-xl border bg-gray-50 p-6">
                   <div className="mb-5 flex items-center justify-between">
                     <h3 className="text-lg font-bold">
-                      {editingProduct
-                        ? "Edit Product"
-                        : "Add New Product"}
+                      {editingProduct ? "Edit Product" : "Add New Product"}
                     </h3>
 
                     <button
+                      type="button"
                       onClick={resetForm}
                       aria-label="Close form"
                     >
@@ -473,9 +489,7 @@ const saveProducts = (updatedProducts) => {
 
                   <form
                     onSubmit={
-                      editingProduct
-                        ? handleUpdateProduct
-                        : handleAddProduct
+                      editingProduct ? handleUpdateProduct : handleAddProduct
                     }
                     className="grid gap-4 md:grid-cols-2"
                   >
@@ -529,11 +543,14 @@ const saveProducts = (updatedProducts) => {
                     <div className="flex gap-3 md:col-span-2">
                       <button
                         type="submit"
-                        className="rounded-lg bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800"
+                        disabled={isSaving}
+                        className="rounded-lg bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {editingProduct
-                          ? "Update Product"
-                          : "Add Product"}
+                        {isSaving
+                          ? "Saving..."
+                          : editingProduct
+                            ? "Update Product"
+                            : "Add Product"}
                       </button>
 
                       <button
@@ -621,8 +638,9 @@ const saveProducts = (updatedProducts) => {
 
                               <button
                                 onClick={() => handleDelete(product.id)}
+                                disabled={deleteProductMutation.isPending}
                                 aria-label="Delete product"
-                                className="rounded-lg bg-red-100 p-2 text-red-600 hover:bg-red-200"
+                                className="rounded-lg bg-red-100 p-2 text-red-600 hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <Trash2 size={18} />
                               </button>
@@ -643,15 +661,11 @@ const saveProducts = (updatedProducts) => {
               <div className="mb-6 flex items-center gap-3">
                 <Users size={22} />
 
-                <h2 className="text-xl font-bold">
-                  Registered Users
-                </h2>
+                <h2 className="text-xl font-bold">Registered Users</h2>
               </div>
 
               {users.length === 0 ? (
-                <p className="text-gray-500">
-                  No registered users found.
-                </p>
+                <p className="text-gray-500">No registered users found.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -664,17 +678,12 @@ const saveProducts = (updatedProducts) => {
 
                     <tbody>
                       {users.map((user, index) => (
-                        <tr
-                          key={index}
-                          className="border-b"
-                        >
+                        <tr key={index} className="border-b">
                           <td className="px-4 py-4 font-semibold">
                             {user.name}
                           </td>
 
-                          <td className="px-4 py-4">
-                            {user.email}
-                          </td>
+                          <td className="px-4 py-4">{user.email}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -690,66 +699,54 @@ const saveProducts = (updatedProducts) => {
               <div className="mb-6 flex items-center gap-3">
                 <ShoppingBag size={22} />
 
-                <h2 className="text-xl font-bold">
-                  Orders
-                </h2>
+                <h2 className="text-xl font-bold">Orders</h2>
               </div>
 
               {orders.length === 0 ? (
-                <p className="text-gray-500">
-                  No orders found.
-                </p>
+                <p className="text-gray-500">No orders found.</p>
               ) : (
                 <div className="space-y-6">
                   {orders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="rounded-xl border p-5"
-                    >
+                    <div key={order.id} className="rounded-xl border p-5">
                       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                         <div>
-                          <h3 className="font-bold">
-                            Order #{order.id}
-                          </h3>
+                          <h3 className="font-bold">Order #{order.id}</h3>
 
                           <p className="text-sm text-gray-500">
                             {order.userName} · {order.userEmail}
                           </p>
                         </div>
 
-                        <select
-                          value={order.orderStatus || "Processing"}
-                          onChange={(e) =>
-                            updateOrderStatus(
-                              order.id,
-                              e.target.value
-                            )
-                          }
-                          className="rounded-lg border px-4 py-2"
-                        >
-                          <option value="Processing">
-                            Processing
-                          </option>
+                        <div className="flex items-center gap-3">
+                          <select
+                            value={order.orderStatus || "Processing"}
+                            onChange={(e) =>
+                              updateOrderStatus(order.id, e.target.value)
+                            }
+                            className="rounded-lg border px-4 py-2"
+                          >
+                            <option value="Processing">Processing</option>
 
-                          <option value="Shipped">
-                            Shipped
-                          </option>
+                            <option value="Shipped">Shipped</option>
 
-                          <option value="Delivered">
-                            Delivered
-                          </option>
+                            <option value="Delivered">Delivered</option>
 
-                          <option value="Cancelled">
-                            Cancelled
-                          </option>
-                        </select>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+
+                          <button
+                            onClick={() => handleDeleteOrder(order.id)}
+                            aria-label="Delete order"
+                            className="rounded-lg bg-red-100 p-2 text-red-600 hover:bg-red-200"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid gap-4 text-sm md:grid-cols-2">
                         <div>
-                          <p className="font-semibold">
-                            Payment Method
-                          </p>
+                          <p className="font-semibold">Payment Method</p>
 
                           <p className="text-gray-600">
                             {order.paymentMethod || "N/A"}
@@ -757,9 +754,7 @@ const saveProducts = (updatedProducts) => {
                         </div>
 
                         <div>
-                          <p className="font-semibold">
-                            Payment Status
-                          </p>
+                          <p className="font-semibold">Payment Status</p>
 
                           <p className="text-gray-600">
                             {order.paymentStatus || "N/A"}
@@ -767,9 +762,7 @@ const saveProducts = (updatedProducts) => {
                         </div>
 
                         <div>
-                          <p className="font-semibold">
-                            Shipping Address
-                          </p>
+                          <p className="font-semibold">Shipping Address</p>
 
                           <p className="text-gray-600">
                             {order.address || "N/A"}
@@ -777,26 +770,21 @@ const saveProducts = (updatedProducts) => {
                         </div>
 
                         <div>
-                          <p className="font-semibold">
-                            Total
-                          </p>
+                          <p className="font-semibold">Total</p>
 
                           <p className="text-gray-600">
-                            $
-                            {Number(order.total || 0).toFixed(2)}
+                            ${Number(order.total || 0).toFixed(2)}
                           </p>
                         </div>
                       </div>
 
                       <div className="mt-5 border-t pt-5">
-                        <h4 className="mb-3 font-semibold">
-                          Ordered Products
-                        </h4>
+                        <h4 className="mb-3 font-semibold">Ordered Products</h4>
 
                         <div className="space-y-3">
-                          {order.items?.map((item) => (
+                          {order.items?.map((item, index) => (
                             <div
-                              key={item.id}
+                              key={item.id ?? index}
                               className="flex items-center gap-4"
                             >
                               <div className="h-14 w-14 rounded-lg bg-gray-100 p-2">
@@ -812,9 +800,7 @@ const saveProducts = (updatedProducts) => {
                               </div>
 
                               <div className="flex-1">
-                                <p className="font-medium">
-                                  {item.title}
-                                </p>
+                                <p className="font-medium">{item.title}</p>
 
                                 <p className="text-sm text-gray-500">
                                   Quantity: {item.quantity}
@@ -824,8 +810,7 @@ const saveProducts = (updatedProducts) => {
                               <p className="font-semibold">
                                 $
                                 {(
-                                  Number(item.price) *
-                                  Number(item.quantity)
+                                  Number(item.price) * Number(item.quantity)
                                 ).toFixed(2)}
                               </p>
                             </div>
@@ -835,8 +820,7 @@ const saveProducts = (updatedProducts) => {
 
                       <div className="mt-5 border-t pt-5 text-sm text-gray-600">
                         <p>
-                          Subtotal: $
-                          {Number(order.subtotal || 0).toFixed(2)}
+                          Subtotal: ${Number(order.subtotal || 0).toFixed(2)}
                         </p>
 
                         <p>

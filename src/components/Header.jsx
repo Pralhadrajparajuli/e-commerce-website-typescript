@@ -1,11 +1,5 @@
 import { useState } from "react";
-import {
-  Search,
-  Heart,
-  ShoppingCart,
-  User,
-  ChevronDown,
-} from "lucide-react";
+import { Search, Heart, ShoppingCart, User, ChevronDown } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import useCartStore from "../store/cartStore";
@@ -14,16 +8,25 @@ import useAuthStore from "../store/authStore";
 
 import CartDrawer from "./CartDrawer";
 import WishlistDrawer from "./WishlistDrawer";
+import { useQuery } from "@tanstack/react-query";
+import { getProducts } from "../api/productApi";
 
 const Header = () => {
   // Cart data from Zustand
   const cart = useCartStore((state) => state.cart);
 
   // Calculate total cart quantity
-  const cartCount = cart.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
+  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
+  // Fetch products from MongoDB
+  const { data: products = [] } = useQuery({
+    queryKey: ["products"],
+    queryFn: getProducts,
+  });
+
+  // Get unique categories from the products
+  const categories = [
+    ...new Set(products.map((product) => product.category).filter(Boolean)),
+  ];
 
   // Wishlist data from Zustand
   const wishlist = useWishlistStore((state) => state.wishlist);
@@ -53,9 +56,7 @@ const Header = () => {
     e.preventDefault();
 
     if (searchText.trim()) {
-      navigate(
-        `/products?search=${encodeURIComponent(searchText.trim())}`
-      );
+      navigate(`/products?search=${encodeURIComponent(searchText.trim())}`);
     }
   };
 
@@ -71,10 +72,7 @@ const Header = () => {
       <header className="bg-white shadow-sm">
         <div className="mx-auto flex max-w-7xl items-center gap-8 px-6 py-4">
           {/* Logo */}
-          <Link
-            to="/"
-            className="flex shrink-0 items-center gap-2"
-          >
+          <Link to="/" className="flex shrink-0 items-center gap-2">
             <img
               src="/src/assets/logo.svg"
               alt="TechStore Logo"
@@ -85,10 +83,7 @@ const Header = () => {
           {/* Navbar */}
           <nav className="flex items-center gap-7 text-base font-semibold">
             {/* Home */}
-            <Link
-              to="/"
-              className="whitespace-nowrap hover:text-blue-600"
-            >
+            <Link to="/" className="whitespace-nowrap hover:text-blue-600">
               Home
             </Link>
 
@@ -100,7 +95,6 @@ const Header = () => {
                 className="flex items-center gap-1 whitespace-nowrap hover:text-blue-600"
               >
                 Products
-
                 <ChevronDown
                   size={17}
                   className={`transition-transform ${
@@ -111,69 +105,32 @@ const Header = () => {
 
               {productsOpen && (
                 <div className="absolute left-0 top-full z-50 mt-3 w-56 rounded-lg border bg-white py-2 shadow-lg">
-                  <Link
-                    to="/products/smartphones"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Smartphones
-                  </Link>
+                  {categories.length > 0 ? (
+                    categories.map((category) => (
+                      <Link
+                        key={category}
+                        to={`/products/${encodeURIComponent(category)}`}
+                        onClick={() => setProductsOpen(false)}
+                        className="block px-4 py-3 capitalize hover:bg-gray-100 hover:text-blue-600"
+                      >
+                        {category}
+                      </Link>
+                    ))
+                  ) : (
+                    <p className="px-4 py-3 text-sm text-gray-500">
+                      No categories available
+                    </p>
+                  )}
 
-                  <Link
-                    to="/products/laptops"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Laptops
-                  </Link>
-
-                  <Link
-                    to="/products/tablets"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Tablets
-                  </Link>
-
-                  <Link
-                    to="/products/mens-shoes"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Men's Shoes
-                  </Link>
-
-                  <Link
-                    to="/products/womens-shoes"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Women's Shoes
-                  </Link>
-
-                  <Link
-                    to="/products/furniture"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Furniture
-                  </Link>
-
-                  <Link
-                    to="/products/groceries"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Groceries
-                  </Link>
-
-                  <Link
-                    to="/products/beauty"
-                    onClick={() => setProductsOpen(false)}
-                    className="block px-4 py-3 hover:bg-gray-100 hover:text-blue-600"
-                  >
-                    Beauty
-                  </Link>
+                  <div className="mt-2 border-t pt-2">
+                    <Link
+                      to="/products"
+                      onClick={() => setProductsOpen(false)}
+                      className="block px-4 py-3 font-semibold hover:bg-gray-100 hover:text-blue-600"
+                    >
+                      View All Products
+                    </Link>
+                  </div>
                 </div>
               )}
             </div>
@@ -187,10 +144,7 @@ const Header = () => {
             </Link>
 
             {/* Sale */}
-            <Link
-              to="/sale"
-              className="whitespace-nowrap hover:text-blue-600"
-            >
+            <Link to="/sale" className="whitespace-nowrap hover:text-blue-600">
               Sale
             </Link>
           </nav>
@@ -261,13 +215,9 @@ const Header = () => {
                   {user ? (
                     <>
                       <div className="border-b px-4 py-3">
-                        <p className="text-xs text-gray-500">
-                          Signed in as
-                        </p>
+                        <p className="text-xs text-gray-500">Signed in as</p>
 
-                        <p className="font-semibold">
-                          {user.name}
-                        </p>
+                        <p className="font-semibold">{user.name}</p>
                       </div>
 
                       <Link
@@ -313,10 +263,7 @@ const Header = () => {
       </header>
 
       {/* Cart Drawer */}
-      <CartDrawer
-        isOpen={cartOpen}
-        onClose={() => setCartOpen(false)}
-      />
+      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
 
       {/* Wishlist Drawer */}
       <WishlistDrawer

@@ -1,107 +1,104 @@
 import { create } from "zustand";
 
+const API_URL = "http://localhost:5001/api/auth";
+
 const useAuthStore = create((set) => ({
-  // Check whether a user is already logged in
-  user: (() => {
-    const savedUser = localStorage.getItem("user");
+  // Restore user and token after page refresh
+  user: JSON.parse(localStorage.getItem("user") || "null"),
+  token: localStorage.getItem("token") || null,
 
-    return savedUser ? JSON.parse(savedUser) : null;
-  })(),
+  // Register new user
+  register: async (name, email, password) => {
+    try {
+      const response = await fetch(`${API_URL}/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+        }),
+      });
 
-  // Register
-  register: (name, email, password) => {
-    const existingUser = localStorage.getItem("registeredUser");
+      const data = await response.json();
 
-    if (existingUser) {
-      const userData = JSON.parse(existingUser);
-
-      if (userData.email === email) {
+      if (!response.ok) {
         return {
           success: false,
-          message: "An account with this email already exists.",
+          message: data.message || "Registration failed.",
         };
       }
-    }
 
-    const newUser = {
-      name,
-      email,
-      password,
-      address: "",
-    };
+      // Save user and JWT token
+      localStorage.setItem("user", JSON.stringify(data.user));
+      localStorage.setItem("token", data.token);
 
-    // Save registered account
-    localStorage.setItem(
-      "registeredUser",
-      JSON.stringify(newUser)
-    );
+      set({
+        user: data.user,
+        token: data.token,
+      });
 
-    // Automatically log in after registration
-    const loggedInUser = {
-      name,
-      email,
-      address: "",
-    };
-
-    localStorage.setItem(
-      "user",
-      JSON.stringify(loggedInUser)
-    );
-
-    set({ user: loggedInUser });
-
-    return {
-      success: true,
-    };
-  },
-
-  // Login
-  login: (email, password) => {
-    const savedUser = localStorage.getItem("registeredUser");
-
-    if (!savedUser) {
+      return { success: true };
+    } catch (error) {
       return {
         success: false,
-        message: "No account found. Please register first.",
+        message: "Unable to connect to the server.",
       };
     }
+  },
 
-    const userData = JSON.parse(savedUser);
+  // Login existing user
+  login: async (email, password) => {
+    try {
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
+      });
 
-    if (
-      userData.email === email &&
-      userData.password === password
-    ) {
-      const loggedInUser = {
-        name: userData.name,
-        email: userData.email,
-        address: userData.address || "",
-      };
+      const data = await response.json();
 
-      localStorage.setItem(
-        "user",
-        JSON.stringify(loggedInUser)
-      );
+      if (!response.ok) {
+        return {
+          success: false,
+          message: data.message || "Login failed.",
+        };
+      }
 
-      set({ user: loggedInUser });
+      // Save user and JWT token
+      localStorage.setItem("user", JSON.stringify(data.user));
+      localStorage.setItem("token", data.token);
 
+      set({
+        user: data.user,
+        token: data.token,
+      });
+
+      return { success: true };
+    } catch (error) {
       return {
-        success: true,
+        success: false,
+        message: "Unable to connect to the server.",
       };
     }
-
-    return {
-      success: false,
-      message: "Invalid email or password.",
-    };
   },
 
   // Logout
   logout: () => {
-    // Remove only the current login session
     localStorage.removeItem("user");
+    localStorage.removeItem("token");
 
-    set({ user: null });
+    set({
+      user: null,
+      token: null,
+    });
   },
 }));
 

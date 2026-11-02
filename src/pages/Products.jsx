@@ -52,7 +52,7 @@ const Products = ({ saleOnly = false }) => {
   const productsPerPage = 9;
   const saleProductIds = [1, 3, 5, 7, 9];
 
-  // Fetch products using TanStack Query
+  // Fetch products from the MongoDB backend
   const {
     data: products = [],
     isLoading,
@@ -69,7 +69,10 @@ const Products = ({ saleOnly = false }) => {
   }, [category, searchText, saleOnly]);
 
   // Filter products by category
-  let filteredProducts = products;
+  let filteredProducts = products.filter(
+    (product) =>
+      Number.isInteger(product.id) && product.id > 0
+  );
 
   if (category) {
     filteredProducts = filteredProducts.filter(
@@ -84,7 +87,7 @@ const Products = ({ saleOnly = false }) => {
     filteredProducts = filteredProducts.filter(
       (product) =>
         product.title
-          .toLowerCase()
+          ?.toLowerCase()
           .includes(searchText.toLowerCase())
     );
   }
@@ -137,9 +140,7 @@ const Products = ({ saleOnly = false }) => {
       return;
     }
 
-    // Zustand wishlist store handles the update
-    // and displays the appropriate toast message.
-    toggleWishlist(product);
+   toggleWishlist(product);
   };
 
   // Loading state
@@ -184,21 +185,29 @@ const Products = ({ saleOnly = false }) => {
             ? product.price * 0.8
             : product.price;
 
+          const productImage =
+            product.image ||
+            product.thumbnail ||
+            product.images?.[0] ||
+            "";
+
           return (
             <div key={product.id} className="group">
               {/* Image */}
               <div className="relative">
                 <Link to={`/product/${product.id}`}>
                   <div className="h-80 overflow-hidden rounded-2xl bg-gray-100 p-6">
-                    <img
-                      src={
-                        product.image ||
-                        product.thumbnail ||
-                        product.images?.[0]
-                      }
-                      alt={product.title}
-                      className="h-full w-full object-contain transition duration-300 group-hover:scale-105"
-                    />
+                    {productImage ? (
+                      <img
+                        src={productImage}
+                        alt={product.title}
+                        className="h-full w-full object-contain transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-gray-400">
+                        No image available
+                      </div>
+                    )}
                   </div>
                 </Link>
 

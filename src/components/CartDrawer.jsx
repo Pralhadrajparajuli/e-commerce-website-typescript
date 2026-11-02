@@ -119,10 +119,10 @@ const CartDrawer = ({ isOpen, onClose }) => {
                   {/* Product image */}
                   <div className="h-24 w-24 flex-shrink-0 rounded-xl bg-gray-100 p-3">
                     <img
-                      src={item.thumbnail || item.images?.[0]}
-                      alt={item.title}
-                      className="h-full w-full object-contain"
-                    />
+                    src={item.image || item.thumbnail || item.images?.[0]}
+                    alt={item.title}
+                    className="h-full w-full object-contain"
+                  />
                   </div>
 
                   {/* Product information */}
