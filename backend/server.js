@@ -8,11 +8,15 @@ const Product = require("./models/Product");
 const app = express();
 const PORT = process.env.PORT || 5001;
 const authRoutes = require("./routes/authRoutes");
+const userDataRoutes = require("./routes/userDataRoutes");
+const orderRoutes = require("./routes/orderRoutes");
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 app.use("/api/auth", authRoutes);
+app.use("/api/user-data", userDataRoutes);
+app.use("/api/orders", orderRoutes);
 
 // Log incoming requests
 app.use((req, res, next) => {
@@ -144,6 +148,16 @@ app.post("/api/products", async (req, res, next) => {
       category: product.category.trim(),
       description: product.description || "",
       image: product.image || product.thumbnail || "",
+      colors: Array.isArray(product.colors) ? product.colors : [],
+      sizes: Array.isArray(product.sizes) ? product.sizes : [],
+      stock:
+        Number.isInteger(product.stock) && product.stock >= 0
+          ? product.stock
+          : null,
+      soldCount:
+        Number.isInteger(product.soldCount) && product.soldCount >= 0
+          ? product.soldCount
+          : 0,
     }));
 
     const addedProducts = await Product.insertMany(productsToSave);
@@ -175,7 +189,18 @@ app.put("/api/products/:id", async (req, res, next) => {
       });
     }
 
-    const { title, price, category, description, image, thumbnail } = req.body;
+    const {
+      title,
+      price,
+      category,
+      description,
+      image,
+      thumbnail,
+      colors,
+      sizes,
+      stock,
+      soldCount,
+    } = req.body;
 
     const updatedProduct = await Product.findOneAndUpdate(
       { id },
@@ -185,6 +210,11 @@ app.put("/api/products/:id", async (req, res, next) => {
         category: category.trim(),
         description: description || "",
         image: image || thumbnail || "",
+        colors: Array.isArray(colors) ? colors : [],
+        sizes: Array.isArray(sizes) ? sizes : [],
+        stock: Number.isInteger(stock) && stock >= 0 ? stock : null,
+        soldCount:
+          Number.isInteger(soldCount) && soldCount >= 0 ? soldCount : 0,
       },
       {
         new: true,

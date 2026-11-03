@@ -25,12 +25,12 @@ const getNextUserId = async () => {
 // POST: Register a new user
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, address } = req.body;
 
     // Validate input
-    if (!name || !email || !password) {
+    if (!name || !email || !password || !address || !address.trim()) {
       return res.status(400).json({
-        message: "Name, email and password are required.",
+        message: "Name, email, password and address are required.",
       });
     }
 
@@ -59,6 +59,7 @@ router.post("/register", async (req, res) => {
       name,
       email,
       password: hashedPassword,
+      address: address.trim(),
     });
 
     // Generate JWT
@@ -149,6 +150,50 @@ router.get("/me", protect, (req, res) => {
       address: req.user.address,
     },
   });
+
+});
+
+// Update the logged-in user's profile
+router.put("/me", protect, async (req, res) => {
+    try {
+      const { name, address, password } = req.body;
+
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({ message: "Name is required." });
+      }
+
+      const updates = {
+        name: name.trim(),
+        address: typeof address === "string" ? address.trim() : req.user.address,
+      };
+
+      if (password !== undefined && password !== "") {
+        if (typeof password !== "string" || password.length < 8) {
+          return res.status(400).json({
+            message: "Password must be at least 8 characters.",
+          });
+        }
+
+        updates.password = await bcrypt.hash(password, 10);
+      }
+
+      const user = await User.findByIdAndUpdate(req.user._id, updates, {
+        new: true,
+        runValidators: true,
+      });
+
+      res.status(200).json({
+        message: "Profile updated successfully.",
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          address: user.address,
+        },
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Profile update failed." });
+    }
 });
 
 module.exports = router;

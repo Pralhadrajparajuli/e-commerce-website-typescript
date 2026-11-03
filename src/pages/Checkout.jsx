@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 
 import useCartStore from "../store/cartStore";
 import useAuthStore from "../store/authStore";
+import { saveOrder } from "../api/orderApi";
+import useToastStore from "../store/toastStore";
 
 const Checkout = () => {
   // Zustand cart store
@@ -14,6 +16,7 @@ const Checkout = () => {
 
   // Zustand authentication store
   const user = useAuthStore((state) => state.user);
+  const showToast = useToastStore((state) => state.showToast);
 
   const navigate = useNavigate();
 
@@ -21,6 +24,7 @@ const Checkout = () => {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [processing, setProcessing] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
+  const [completedOrder, setCompletedOrder] = useState(null);
 
   // Only selected cart items
   const selectedItems = cart.filter(
@@ -39,7 +43,7 @@ const Checkout = () => {
   const total = cartTotal + deliveryCharge;
 
   // No selected items
-  if (selectedItems.length === 0) {
+  if (selectedItems.length === 0 && !completedOrder) {
     return (
       <div className="mx-auto max-w-4xl px-6 py-20 text-center">
         <h1 className="mb-4 text-3xl font-bold">
@@ -61,7 +65,7 @@ const Checkout = () => {
     );
   }
 
-  const handlePayment = () => {
+  const handlePayment = async () => {
     if (!user) {
       navigate("/login");
       return;
@@ -84,8 +88,8 @@ const Checkout = () => {
     setProcessing(true);
     setPaymentMessage("");
 
-    // Frontend-only simulated payment
-    setTimeout(() => {
+    // Simulate payment, then persist the order in MongoDB.
+    setTimeout(async () => {
       try {
         const transactionId = Date.now();
 
@@ -116,19 +120,13 @@ const Checkout = () => {
           createdAt: new Date().toISOString(),
         };
 
-        // Get existing orders safely
-        const existingOrders = JSON.parse(
-          localStorage.getItem("orders") || "[]"
-        );
-
-        // Save the new order
-        localStorage.setItem(
-          "orders",
-          JSON.stringify([newOrder, ...existingOrders])
-        );
+        const savedOrder = await saveOrder(newOrder);
 
         // Remove only the selected items from Zustand cart
         removeSelectedItems();
+        setCompletedOrder(savedOrder);
+        setShowPayment(false);
+        showToast("Order placed successfully!", "success");
 
         setPaymentMessage(
           `Payment successful using ${paymentMethod}!`
@@ -147,9 +145,18 @@ const Checkout = () => {
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-10">
-      <h1 className="mb-8 text-3xl font-bold">
-        Checkout
-      </h1>
+      <h1 className="mb-8 text-3xl font-bold">Checkout</h1>
+
+      {completedOrder && (
+        <div className="mb-8 rounded-2xl border border-green-200 bg-green-50 p-6">
+          <h2 className="text-xl font-bold text-green-700">
+            Order placed successfully
+          </h2>
+          <p className="mt-1 text-green-700">
+            Order #{completedOrder.id} has been saved.
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* LEFT SIDE */}
@@ -218,9 +225,9 @@ const Checkout = () => {
             </h2>
 
             <div className="space-y-5">
-              {selectedItems.map((item) => (
+              {(completedOrder?.items || selectedItems).map((item, index) => (
                 <div
-                  key={item.id}
+                  key={`${item.id}-${item.selectedSize || ""}-${item.selectedColor || ""}-${index}`}
                   className="flex gap-4 border-b pb-5 last:border-b-0 last:pb-0"
                 >
                   {/* Product Image */}
@@ -246,6 +253,16 @@ const Checkout = () => {
                       <p className="mt-1 text-sm text-gray-500">
                         Quantity: {item.quantity}
                       </p>
+                      {(item.selectedSize || item.selectedColor) && (
+                        <div className="mt-1 text-sm text-gray-500">
+                          {item.selectedSize && (
+                            <p>Size: {item.selectedSize}</p>
+                          )}
+                          {item.selectedColor && (
+                            <p>Color: {item.selectedColor}</p>
+                          )}
+                        </div>
+                      )}
 
                       <p className="mt-2 font-semibold">
                         ${item.price} × {item.quantity}
@@ -281,7 +298,7 @@ const Checkout = () => {
               </span>
 
               <span className="font-semibold">
-                ${cartTotal.toFixed(2)}
+              ${(completedOrder?.subtotal ?? cartTotal).toFixed(2)}
               </span>
             </div>
 
@@ -292,9 +309,9 @@ const Checkout = () => {
               </span>
 
               <span className="font-semibold">
-                {deliveryCharge === 0
+                {(completedOrder?.deliveryCharge ?? deliveryCharge) === 0
                   ? "FREE"
-                  : `$${deliveryCharge.toFixed(2)}`}
+                  : `$${(completedOrder?.deliveryCharge ?? deliveryCharge).toFixed(2)}`}
               </span>
             </div>
 
@@ -305,12 +322,12 @@ const Checkout = () => {
               <span>Total</span>
 
               <span>
-                ${total.toFixed(2)}
+                ${(completedOrder?.total ?? total).toFixed(2)}
               </span>
             </div>
 
             {/* Proceed to Payment */}
-            {!showPayment && (
+            {!completedOrder && !showPayment && (
               <>
                 <button
                   onClick={() => {
@@ -353,7 +370,7 @@ const Checkout = () => {
             )}
 
             {/* Payment Options */}
-            {showPayment && (
+            {!completedOrder && showPayment && (
               <div className="mt-4">
                 <h3 className="mb-4 font-bold">
                   Select Payment Method

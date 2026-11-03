@@ -23,7 +23,7 @@ const PromoGrid = ({ products = [] }) => {
 
           <Link to="/products">
             <img
-              src={getProductImage(products[0])}
+              src={getProductImage(products[8])}
               alt={products[0]?.title || "Featured product"}
               className="mt-8 h-[450px] w-full cursor-pointer object-contain transition-transform duration-300 hover:scale-105"
             />
@@ -44,7 +44,7 @@ const PromoGrid = ({ products = [] }) => {
 
             <Link to="/products">
               <img
-                src={getProductImage(products[1])}
+                src={getProductImage(products[10])}
                 alt={products[1]?.title || "New arrival"}
                 className="mt-4 h-[190px] w-full cursor-pointer object-contain transition-transform duration-300 hover:scale-105"
               />
@@ -63,7 +63,7 @@ const PromoGrid = ({ products = [] }) => {
 
             <Link to="/products">
               <img
-                src={getProductImage(products[2])}
+                src={getProductImage(products[12])}
                 alt={products[2]?.title || "Popular product"}
                 className="mt-4 h-[190px] w-full cursor-pointer object-contain transition-transform duration-300 hover:scale-105"
               />
@@ -83,7 +83,7 @@ const PromoGrid = ({ products = [] }) => {
 
           <Link to="/products">
             <img
-              src={getProductImage(products[3])}
+              src={getProductImage(products[14])}
               alt={products[3]?.title || "Special collection"}
               className="mt-6 h-[430px] w-full cursor-pointer object-contain transition-transform duration-300 hover:scale-105"
             />

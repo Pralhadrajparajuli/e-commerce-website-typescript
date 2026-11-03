@@ -19,9 +19,7 @@ const TrendingNow = ({ products }) => {
     (state) => state.toggleWishlist
   );
 
-  const isInWishlist = useWishlistStore(
-    (state) => state.isInWishlist
-  );
+  const wishlist = useWishlistStore((state) => state.wishlist);
 
   // Toast Zustand store
   const showToast = useToastStore(
@@ -113,7 +111,7 @@ const TrendingNow = ({ products }) => {
               <button
                 onClick={() => handleWishlist(product)}
                 aria-label={
-                  isInWishlist(product.id)
+                  wishlist.some((item) => item.id === product.id)
                     ? "Remove from wishlist"
                     : "Add to wishlist"
                 }
@@ -122,7 +120,7 @@ const TrendingNow = ({ products }) => {
                 <Heart
                   size={20}
                   className={
-                    isInWishlist(product.id)
+                    wishlist.some((item) => item.id === product.id)
                       ? "fill-red-500 text-red-500"
                       : "text-gray-700"
                   }

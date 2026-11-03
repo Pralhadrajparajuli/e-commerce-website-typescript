@@ -104,8 +104,11 @@ const CartDrawer = ({ isOpen, onClose }) => {
             </div>
           ) : (
             <div className="space-y-6">
-              {cart.map((item) => (
-                <div key={item.id} className="flex gap-3 border-b pb-5">
+              {cart.map((item, index) => (
+                <div
+                  key={`${item.id}-${item.selectedSize || ""}-${item.selectedColor || ""}-${index}`}
+                  className="flex gap-3 border-b pb-5"
+                >
                   {/* Checkbox */}
                   <div className="pt-2">
                     <input
@@ -132,6 +135,17 @@ const CartDrawer = ({ isOpen, onClose }) => {
                     </h3>
 
                     <p className="mt-1 font-bold">${item.price}</p>
+
+                    {(item.selectedSize || item.selectedColor) && (
+                      <div className="mt-1 space-y-0.5 text-xs text-gray-500">
+                        {item.selectedSize && (
+                          <p className="font-medium">Size: {item.selectedSize}</p>
+                        )}
+                        {item.selectedColor && (
+                          <p className="font-medium">Color: {item.selectedColor}</p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Quantity */}
                     <div className="mt-3 flex items-center justify-between">

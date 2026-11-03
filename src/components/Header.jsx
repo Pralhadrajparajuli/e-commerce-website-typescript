@@ -228,6 +228,14 @@ const Header = () => {
                         My Account
                       </Link>
 
+                      <Link
+                        to="/account/orders"
+                        onClick={() => setUserOpen(false)}
+                        className="block px-4 py-3 hover:bg-gray-100"
+                      >
+                        My Orders
+                      </Link>
+
                       <button
                         type="button"
                         onClick={handleLogout}

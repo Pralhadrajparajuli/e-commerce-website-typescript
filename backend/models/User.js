@@ -31,6 +31,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+
+    cart: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
+
+    wishlist: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
   },
   {
     timestamps: true,

@@ -17,6 +17,9 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [address, setAddress] = useState("");
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -48,7 +51,7 @@ const Login = () => {
         result = await login(email, password);
       } else {
         // Register
-        result = await register(name, email, password);
+        result = await register(name, email, password, address);
       }
 
       if (result.success) {
@@ -117,7 +120,7 @@ const Login = () => {
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           {/* NAME - ONLY FOR REGISTER */}
           {mode === "register" && (
-            <div>
+            <div className="relative">
               <label className="mb-2 block text-sm font-medium">
                 Name
               </label>
@@ -149,24 +152,46 @@ const Login = () => {
             />
           </div>
 
+          {mode === "register" && (
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Address
+              </label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Enter your delivery address"
+                required
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-black"
+              />
+            </div>
+          )}
+
           {/* PASSWORD */}
           <div>
             <label className="mb-2 block text-sm font-medium">
               Password
             </label>
 
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={
-                mode === "login"
-                  ? "Enter your password"
-                  : "Create a password"
-              }
-              required
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-black"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === "login" ? "Enter your password" : "Create a password"}
+                required
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-black"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
 
           {/* CONFIRM PASSWORD */}
@@ -176,14 +201,24 @@ const Login = () => {
                 Confirm Password
               </label>
 
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Confirm your password"
-                required
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-black"
-              />
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm your password"
+                  required
+                  className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-black"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((visible) => !visible)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500"
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                >
+                  {showConfirmPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
           )}
 

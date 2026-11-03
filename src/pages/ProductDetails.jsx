@@ -16,6 +16,7 @@ const ProductDetails = () => {
 
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState("");
+  const [selectedColor, setSelectedColor] = useState("");
 
   // Zustand: Cart
   const addToCart = useCartStore(
@@ -27,9 +28,7 @@ const ProductDetails = () => {
     (state) => state.toggleWishlist
   );
 
-  const isInWishlist = useWishlistStore(
-    (state) => state.isInWishlist
-  );
+  const wishlist = useWishlistStore((state) => state.wishlist);
 
   // Zustand: Toast
   const showToast = useToastStore(
@@ -53,6 +52,8 @@ const ProductDetails = () => {
     queryFn: () => getProductById(id),
     enabled: /^\d+$/.test(id || "") && Number(id) > 0,
   });
+
+  const isInWishlist = wishlist.some((item) => item.id === product?.id);
 
   // Loading state
   if (isLoading) {
@@ -98,11 +99,12 @@ const ProductDetails = () => {
       return;
     }
 
-    addToCart({
-      ...product,
-      quantity,
-      selectedSize,
-    });
+    if (hasStockData && quantity > stock) {
+      showToast("Requested quantity exceeds available inventory.", "error");
+      return;
+    }
+
+    addToCart({ ...product, selectedSize, selectedColor }, quantity);
 
     showToast("Added to cart", "success");
   };
@@ -122,42 +124,82 @@ const ProductDetails = () => {
   toggleWishlist(product);
   };
 
+  const clothingCategory = product.category?.toLowerCase();
+  const availableSizes =
+    product.sizes?.length > 0
+      ? product.sizes
+      : ["men's clothing", "women's clothing"].includes(clothingCategory)
+        ? ["S", "M", "L", "XL"]
+        : [];
+  const availableColors = product.colors || [];
+  const hasStockData =
+    product.stock !== null && Number.isFinite(product.stock);
+  const stock = hasStockData ? Number(product.stock) : Infinity;
+  const isAvailable = !hasStockData || stock > 0;
+
   return (
     <section className="mx-auto max-w-7xl px-6 py-12">
       <div className="grid grid-cols-1 gap-12 md:grid-cols-2">
         {/* Product Image */}
-        <div className="relative flex min-h-[500px] items-center justify-center rounded-2xl bg-gray-100 p-10">
-          {productImage ? (
-            <img
-              src={productImage}
-              alt={product.title}
-              className="max-h-[450px] w-full object-contain"
-            />
-          ) : (
-            <p className="text-gray-400">
-              No image available
-            </p>
-          )}
+        <div>
+          <div className="relative flex min-h-[500px] items-center justify-center rounded-2xl bg-gray-100 p-10">
+            {productImage ? (
+              <img
+                src={productImage}
+                alt={product.title}
+                className="max-h-[450px] w-full object-contain"
+              />
+            ) : (
+              <p className="text-gray-400">No image available</p>
+            )}
 
-          {/* Wishlist */}
-          <button
-            onClick={handleWishlist}
-            aria-label={
-              isInWishlist(product.id)
-                ? "Remove from wishlist"
-                : "Add to wishlist"
-            }
-            className="absolute right-6 top-6 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-md hover:bg-gray-100"
-          >
-            <Heart
-              size={24}
-              className={
-                isInWishlist(product.id)
-                  ? "fill-red-500 text-red-500"
-                  : "text-gray-700"
+            {/* Wishlist */}
+            <button
+              onClick={handleWishlist}
+              aria-label={
+                isInWishlist
+                  ? "Remove from wishlist"
+                  : "Add to wishlist"
               }
-            />
-          </button>
+              className="absolute right-6 top-6 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-md hover:bg-gray-100"
+            >
+              <Heart
+                size={24}
+                className={
+                  isInWishlist
+                    ? "fill-red-500 text-red-500"
+                    : "text-gray-700"
+                }
+              />
+            </button>
+          </div>
+
+          {availableColors.length > 0 && (
+            <div className="mt-6">
+              <h3 className="mb-3 font-semibold">Available Colors</h3>
+              <div className="flex flex-wrap gap-4">
+                {availableColors.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setSelectedColor(color)}
+                    aria-label={`Select ${color} color`}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
+                      selectedColor === color
+                        ? "border-black ring-2 ring-black"
+                        : "border-gray-300"
+                    }`}
+                  >
+                    <span
+                      className="h-6 w-6 rounded-full border border-gray-300"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="text-sm">{color}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Product Information */}
@@ -189,31 +231,45 @@ const ProductDetails = () => {
             )}
           </div>
 
-          <p className="mt-6 leading-7 text-gray-600">
-            {product.description || "No description available."}
-          </p>
+          {product.description && (
+            <p className="mt-6 leading-7 text-gray-600">
+              {product.description}
+            </p>
+          )}
 
-          {/* Size */}
-          <div className="mt-8">
-            <h3 className="mb-3 font-semibold">
-              Select Size
-            </h3>
+          {/* Options */}
+          {availableSizes.length > 0 && (
+            <div className="mt-8">
+              <h3 className="mb-3 font-semibold">Select Size</h3>
 
-            <div className="flex gap-3">
-              {["S", "M", "L", "XL"].map((size) => (
-                <button
-                  key={size}
-                  onClick={() => setSelectedSize(size)}
-                  className={`rounded-lg border px-5 py-2 ${
-                    selectedSize === size
-                      ? "border-black bg-black text-white"
-                      : "border-gray-300 hover:border-black"
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
+              <div className="flex flex-wrap gap-3">
+                {availableSizes.map((size) => (
+                  <button
+                    key={size}
+                    onClick={() => setSelectedSize(size)}
+                    className={`rounded-lg border px-5 py-2 ${
+                      selectedSize === size
+                        ? "border-black bg-black text-white"
+                        : "border-gray-300 hover:border-black"
+                    }`}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
             </div>
+          )}
+
+          <div className="mt-6 flex gap-5 text-sm">
+            <span
+              className={
+                isAvailable
+                  ? "font-semibold text-green-600"
+                  : "font-semibold text-red-600"
+              }
+            >
+              {isAvailable ? "Available" : "Unavailable"}
+            </span>
           </div>
 
           {/* Quantity */}
@@ -238,7 +294,19 @@ const ProductDetails = () => {
 
               <button
                 onClick={() =>
-                  setQuantity((q) => q + 1)
+                  setQuantity((q) => {
+                    const nextQuantity = q + 1;
+
+                    if (hasStockData && nextQuantity > stock) {
+                      showToast(
+                        "Requested quantity exceeds available inventory.",
+                        "error",
+                      );
+                      return q;
+                    }
+
+                    return nextQuantity;
+                  })
                 }
                 className="px-4 py-2 text-lg"
               >
@@ -250,7 +318,8 @@ const ProductDetails = () => {
           {/* Add to Cart */}
           <button
             onClick={handleAddToCart}
-            className="mt-8 flex items-center justify-center gap-2 rounded-xl bg-black px-6 py-4 font-semibold text-white transition hover:bg-gray-800"
+            disabled={hasStockData && (stock === 0 || quantity > stock)}
+            className="mt-8 flex items-center justify-center gap-2 rounded-xl bg-black px-6 py-4 font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300"
           >
             <ShoppingCart size={20} />
             Add to Cart

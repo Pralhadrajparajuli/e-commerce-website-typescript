@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
 
 import useAuthStore from "../store/authStore";
+import { deleteMyOrder, getOrders } from "../api/orderApi";
 
-const Account = () => {
+const Account = ({ showOrders = false }) => {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const updateProfile = useAuthStore(
@@ -18,12 +20,21 @@ const Account = () => {
   const [address, setAddress] = useState(user?.address || "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   // Orders
   const [orders, setOrders] = useState([]);
+  const completedOrders = orders.filter((order) =>
+    ["Delivered", "Completed"].includes(order.orderStatus)
+  );
+  const activeOrders = orders.filter(
+    (order) => !["Delivered", "Completed"].includes(order.orderStatus)
+  );
+  const displayedOrders = [...activeOrders, ...completedOrders];
 
   // Update form when user information changes
   useEffect(() => {
@@ -31,39 +42,33 @@ const Account = () => {
     setAddress(user?.address || "");
   }, [user]);
 
-  // Load orders belonging to the logged-in user
-  const loadOrders = () => {
+  // Load orders belonging to the logged-in user from MongoDB.
+  const loadOrders = async () => {
+    if (!user?.email) {
+      setOrders([]);
+      return;
+    }
+
     try {
-      const savedOrders = JSON.parse(
-        localStorage.getItem("orders") || "[]"
+      const savedOrders = await getOrders();
+      setOrders(
+        savedOrders
+          .filter((order) => order.userEmail === user.email)
+          .sort(
+            (a, b) =>
+              new Date(b.createdAt || 0) -
+              new Date(a.createdAt || 0),
+          ),
       );
-
-      const userOrders = savedOrders
-        .filter((order) => order.userEmail === user?.email)
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt || 0) -
-            new Date(a.createdAt || 0)
-        );
-
-      setOrders(userOrders);
     } catch (error) {
       console.error("Error loading orders:", error);
+      setError(error.message);
       setOrders([]);
     }
   };
 
   useEffect(() => {
     loadOrders();
-
-    // Listen for order updates from other browser tabs
-    const handleStorageChange = (event) => {
-      if (event.key === "orders") {
-        loadOrders();
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
 
     // Also refresh orders when returning to this tab
     const handleFocus = () => {
@@ -73,14 +78,24 @@ const Account = () => {
     window.addEventListener("focus", handleFocus);
 
     return () => {
-      window.removeEventListener(
-        "storage",
-        handleStorageChange
-      );
-
       window.removeEventListener("focus", handleFocus);
     };
   }, [user?.email]);
+
+  const handleDeleteOrder = async (orderId) => {
+    if (!window.confirm("Are you sure you want to delete this order?")) {
+      return;
+    }
+
+    try {
+      await deleteMyOrder(orderId);
+      setOrders((currentOrders) =>
+        currentOrders.filter((order) => order.id !== orderId),
+      );
+    } catch (error) {
+      setError(error.message);
+    }
+  };
 
   // Edit profile
   const handleEdit = () => {
@@ -105,7 +120,7 @@ const Account = () => {
   };
 
   // Save profile changes
-  const handleSave = () => {
+  const handleSave = async () => {
     setError("");
     setMessage("");
 
@@ -114,22 +129,12 @@ const Account = () => {
       return;
     }
 
-    if (!address.trim()) {
-      setError("Address is required.");
+    if (password && password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
 
-    if (!password) {
-      setError("Password is required.");
-      return;
-    }
-
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
+    if (password && password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
@@ -140,10 +145,10 @@ const Account = () => {
     }
 
     // Update profile through Zustand
-    const result = updateProfile({
+    const result = await updateProfile({
       name: name.trim(),
-      address: address.trim(),
-      password,
+      address,
+      ...(password ? { password } : {}),
     });
 
     if (!result?.success) {
@@ -194,8 +199,7 @@ const Account = () => {
           My Account
         </h1>
 
-        {/* ACCOUNT INFORMATION */}
-        <div className="rounded-2xl bg-white p-8 shadow-sm">
+        {!showOrders && <div className="rounded-2xl bg-white p-8 shadow-sm">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-xl font-semibold">
               Account Information
@@ -259,10 +263,10 @@ const Account = () => {
                   Address
                 </label>
 
-                <textarea
+                <input
+                  type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  rows="3"
                   placeholder="Enter your delivery address"
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
@@ -274,13 +278,22 @@ const Account = () => {
                   New Password
                 </label>
 
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
-                  placeholder="Enter new password"
-                />
+                <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-blue-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                </div>
               </div>
 
               {/* Confirm Password */}
@@ -289,15 +302,23 @@ const Account = () => {
                   Confirm New Password
                 </label>
 
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) =>
-                    setConfirmPassword(e.target.value)
-                  }
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
-                  placeholder="Confirm new password"
-                />
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-blue-500"
+                    placeholder="Confirm new password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((visible) => !visible)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                    aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                  >
+                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
 
               {/* Buttons */}
@@ -355,13 +376,11 @@ const Account = () => {
               </button>
             </div>
           )}
-        </div>
+        </div>}
 
         {/* ORDERS SECTION */}
-        <div className="mt-8 rounded-2xl bg-white p-8 shadow-sm">
-          <h2 className="mb-6 text-xl font-semibold">
-            My Orders
-          </h2>
+        {showOrders && <div className="mt-8 rounded-2xl bg-white p-8 shadow-sm">
+          <h2 className="mb-6 text-3xl font-bold">My Orders</h2>
 
           {orders.length === 0 ? (
             <p className="text-gray-500">
@@ -369,9 +388,19 @@ const Account = () => {
             </p>
           ) : (
             <div className="space-y-6">
-              {orders.map((order) => (
+              {displayedOrders.map((order, index) => (
+                <Fragment key={order.id}>
+                {index === 0 && activeOrders.length > 0 && (
+                  <h3 className="border-b pb-2 text-xl font-semibold">
+                    Active Orders
+                  </h3>
+                )}
+                {index === activeOrders.length && completedOrders.length > 0 && (
+                  <h3 className="border-b pb-2 pt-6 text-xl font-semibold">
+                    Completed Orders
+                  </h3>
+                )}
                 <div
-                  key={order.id}
                   className="rounded-xl border p-5"
                 >
                   {/* Order Header */}
@@ -390,9 +419,10 @@ const Account = () => {
                       </p>
                     </div>
 
-                    {/* Status */}
-                    <span
-                      className={`rounded-full px-4 py-2 text-sm font-semibold ${
+                    <div className="flex items-center gap-3">
+                      {/* Status */}
+                      <span
+                        className={`rounded-full px-4 py-2 text-sm font-semibold ${
                         order.orderStatus === "Delivered"
                           ? "bg-green-100 text-green-700"
                           : order.orderStatus === "Shipped"
@@ -402,8 +432,17 @@ const Account = () => {
                           : "bg-yellow-100 text-yellow-700"
                       }`}
                     >
-                      {order.orderStatus || "Processing"}
-                    </span>
+                          {order.orderStatus || "Processing"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOrder(order.id)}
+                        aria-label={`Delete order ${order.id}`}
+                        className="rounded-lg bg-red-100 p-2 text-red-600 hover:bg-red-200"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Order Items */}
@@ -433,6 +472,12 @@ const Account = () => {
                           <p className="text-sm text-gray-500">
                             Quantity: {item.quantity}
                           </p>
+                          {(item.selectedSize || item.selectedColor) && (
+                            <div className="text-sm text-gray-500">
+                              {item.selectedSize && <p>Size: {item.selectedSize}</p>}
+                              {item.selectedColor && <p>Color: {item.selectedColor}</p>}
+                            </div>
+                          )}
                         </div>
 
                         <p className="font-semibold">
@@ -517,13 +562,16 @@ const Account = () => {
                     )}
                   </div>
                 </div>
+                </Fragment>
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   );
 };
 
 export default Account;
+
+export const AccountOrders = () => <Account showOrders />;

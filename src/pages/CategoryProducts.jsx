@@ -34,9 +34,7 @@ const CategoryProducts = () => {
     (state) => state.toggleWishlist
   );
 
-  const isInWishlist = useWishlistStore(
-    (state) => state.isInWishlist
-  );
+  const wishlist = useWishlistStore((state) => state.wishlist);
 
   // Zustand toast store
   const showToast = useToastStore(
@@ -178,7 +176,7 @@ const CategoryProducts = () => {
                   <Heart
                     size={20}
                     className={
-                      isInWishlist(product.id)
+                      wishlist.some((item) => item.id === product.id)
                         ? "fill-red-500 text-red-500"
                         : "text-gray-700"
                     }

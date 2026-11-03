@@ -33,6 +33,28 @@ const productSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+
+    colors: {
+      type: [String],
+      default: [],
+    },
+
+    sizes: {
+      type: [String],
+      default: [],
+    },
+
+    stock: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+
+    soldCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
   },
   {
     timestamps: true,

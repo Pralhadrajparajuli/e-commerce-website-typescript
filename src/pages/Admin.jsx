@@ -19,9 +19,12 @@ import {
   updateProduct,
   deleteProduct,
 } from "../api/productApi";
+import useToastStore from "../store/toastStore";
+import { deleteOrder, getOrders, updateOrderStatus } from "../api/orderApi";
 
 const Admin = () => {
   const queryClient = useQueryClient();
+  const showToast = useToastStore((state) => state.showToast);
 
   // Fetch products from MongoDB using TanStack Query
   const {
@@ -50,17 +53,18 @@ const Admin = () => {
     category: "",
     image: "",
     description: "",
+    colors: "",
+    stock: "",
+    soldCount: "0",
   });
 
-  // Load orders and registered users from localStorage
+  // Load orders from MongoDB and users from localStorage.
   useEffect(() => {
+    getOrders()
+      .then(setOrders)
+      .catch((error) => setError(error.message));
+
     try {
-      const savedOrders = localStorage.getItem("orders");
-
-      if (savedOrders) {
-        setOrders(JSON.parse(savedOrders));
-      }
-
       const savedUser = localStorage.getItem("registeredUser");
 
       if (savedUser) {
@@ -70,7 +74,7 @@ const Admin = () => {
       }
     } catch (error) {
       console.error("Error loading admin data:", error);
-      setError("Unable to load saved orders or users.");
+      setError("Unable to load users.");
     }
   }, []);
 
@@ -82,6 +86,9 @@ const Admin = () => {
       category: "",
       image: "",
       description: "",
+      colors: "",
+      stock: "",
+      soldCount: "0",
     });
 
     setEditingProduct(null);
@@ -99,6 +106,7 @@ const Admin = () => {
 
       resetForm();
       setError("");
+      showToast("Product added successfully.");
     },
 
     onError: (error) => {
@@ -117,6 +125,7 @@ const Admin = () => {
 
       resetForm();
       setError("");
+      showToast("Product updated successfully.");
     },
 
     onError: (error) => {
@@ -134,6 +143,7 @@ const Admin = () => {
       });
 
       setError("");
+      showToast("Product deleted successfully.");
     },
 
     onError: (error) => {
@@ -163,6 +173,17 @@ const Admin = () => {
       return false;
     }
 
+    if (
+      !form.stock.trim() ||
+      !Number.isInteger(Number(form.stock)) ||
+      Number(form.stock) < 0 ||
+      !Number.isInteger(Number(form.soldCount)) ||
+      Number(form.soldCount) < 0
+    ) {
+      setError("Stock and sold quantity must be whole numbers zero or greater.");
+      return false;
+    }
+
     return true;
   };
 
@@ -182,6 +203,10 @@ const Admin = () => {
       image: form.image.trim(),
       thumbnail: form.image.trim(),
       images: form.image.trim() ? [form.image.trim()] : [],
+      colors: form.colors.split(",").map((color) => color.trim()).filter(Boolean),
+      sizes: [],
+      stock: Number(form.stock),
+      soldCount: Number(form.soldCount),
     };
 
     setError("");
@@ -198,6 +223,9 @@ const Admin = () => {
       category: product.category || "",
       image: product.image || product.thumbnail || product.images?.[0] || "",
       description: product.description || "",
+      colors: (product.colors || []).join(", "),
+      stock: product.stock == null ? "" : String(product.stock),
+      soldCount: product.soldCount ?? 0,
     });
 
     setShowForm(true);
@@ -225,6 +253,10 @@ const Admin = () => {
       image: form.image.trim(),
       thumbnail: form.image.trim(),
       images: form.image.trim() ? [form.image.trim()] : [],
+      colors: form.colors.split(",").map((color) => color.trim()).filter(Boolean),
+      sizes: [],
+      stock: Number(form.stock),
+      soldCount: Number(form.soldCount),
     };
 
     setError("");
@@ -249,25 +281,17 @@ const Admin = () => {
     deleteProductMutation.mutate(id);
   };
 
-  // Update order status in localStorage
-  const updateOrderStatus = (orderId, newStatus) => {
-    const updatedOrders = orders.map((order) => {
-      if (order.id === orderId) {
-        return {
-          ...order,
-          orderStatus: newStatus,
-        };
-      }
-
-      return order;
-    });
-
-    setOrders(updatedOrders);
-
-    localStorage.setItem("orders", JSON.stringify(updatedOrders));
+  const handleUpdateOrderStatus = async (orderId, newStatus) => {
+    try {
+      const updatedOrder = await updateOrderStatus(orderId, newStatus);
+      setOrders((current) =>
+        current.map((order) => (order.id === orderId ? updatedOrder : order)),
+      );
+    } catch (error) {
+      setError(error.message);
+    }
   };
 
-  // Delete order from localStorage
   const handleDeleteOrder = (orderId) => {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this order?",
@@ -277,11 +301,9 @@ const Admin = () => {
       return;
     }
 
-    const updatedOrders = orders.filter((order) => order.id !== orderId);
-
-    setOrders(updatedOrders);
-
-    localStorage.setItem("orders", JSON.stringify(updatedOrders));
+    deleteOrder(orderId)
+      .then(() => setOrders((current) => current.filter((order) => order.id !== orderId)))
+      .catch((error) => setError(error.message));
   };
 
   const isSaving =
@@ -448,6 +470,9 @@ const Admin = () => {
                       category: "",
                       image: "",
                       description: "",
+                      colors: "",
+                      stock: "",
+                      soldCount: "0",
                     });
 
                     setShowForm(true);
@@ -501,6 +526,28 @@ const Admin = () => {
                       onChange={handleChange}
                       className="rounded-lg border px-4 py-3 outline-none focus:border-black"
                     />
+
+                    <input
+                      type="text"
+                      name="colors"
+                      placeholder="Colors (comma separated)"
+                      value={form.colors}
+                      onChange={handleChange}
+                      className="rounded-lg border px-4 py-3 outline-none focus:border-black"
+                    />
+
+                    <label className="flex flex-col gap-2 text-sm font-medium">
+                      Quantity Available
+                      <input
+                        type="number"
+                        name="stock"
+                        min="0"
+                        placeholder="Enter available quantity"
+                        value={form.stock}
+                        onChange={handleChange}
+                        className="rounded-lg border px-4 py-3 font-normal outline-none focus:border-black"
+                      />
+                    </label>
 
                     <input
                       type="number"
@@ -582,6 +629,7 @@ const Admin = () => {
                         <th className="px-4 py-4">Product</th>
                         <th className="px-4 py-4">Category</th>
                         <th className="px-4 py-4">Price</th>
+                        <th className="px-4 py-4">Inventory</th>
                         <th className="px-4 py-4">Actions</th>
                       </tr>
                     </thead>
@@ -624,6 +672,15 @@ const Admin = () => {
 
                           <td className="px-4 py-4 font-semibold">
                             ${product.price}
+                          </td>
+
+                          <td className="px-4 py-4 text-sm">
+                            <p>
+                              {product.stock ?? "Quantity not recorded"} available
+                            </p>
+                            <p className="text-gray-500">
+                              {product.soldCount ?? 0} sold
+                            </p>
                           </td>
 
                           <td className="px-4 py-4">
@@ -721,7 +778,7 @@ const Admin = () => {
                           <select
                             value={order.orderStatus || "Processing"}
                             onChange={(e) =>
-                              updateOrderStatus(order.id, e.target.value)
+                              handleUpdateOrderStatus(order.id, e.target.value)
                             }
                             className="rounded-lg border px-4 py-2"
                           >
@@ -805,6 +862,12 @@ const Admin = () => {
                                 <p className="text-sm text-gray-500">
                                   Quantity: {item.quantity}
                                 </p>
+                                {(item.selectedSize || item.selectedColor) && (
+                                  <div className="text-sm text-gray-500">
+                                    {item.selectedSize && <p>Size: {item.selectedSize}</p>}
+                                    {item.selectedColor && <p>Color: {item.selectedColor}</p>}
+                                  </div>
+                                )}
                               </div>
 
                               <p className="font-semibold">
