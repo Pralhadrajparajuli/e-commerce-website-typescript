@@ -17,6 +17,7 @@ const request = async (path = "", options = {}) => {
 };
 
 export const getOrders = () => request();
+export const getMyOrders = () => request("/mine");
 export const saveOrder = (order) =>
   request("", { method: "POST", body: JSON.stringify(order) });
 export const updateOrderStatus = (id, orderStatus) =>
@@ -27,3 +28,5 @@ export const updateOrderStatus = (id, orderStatus) =>
 export const deleteOrder = (id) => request(`/${id}`, { method: "DELETE" });
 export const deleteMyOrder = (id) =>
   request(`/mine/${id}`, { method: "DELETE" });
+export const cancelMyOrder = (id) =>
+  request(`/mine/${id}/cancel`, { method: "PUT" });

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Heart, ShoppingCart } from "lucide-react";
 
@@ -13,15 +14,18 @@ import { getProductById } from "../api/productApi";
 const ProductDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const editCartItem = location.state?.editCartItem;
 
-  const [quantity, setQuantity] = useState(1);
-  const [selectedSize, setSelectedSize] = useState("");
-  const [selectedColor, setSelectedColor] = useState("");
+  const [quantity, setQuantity] = useState(editCartItem?.quantity || 1);
+  const [selectedSize, setSelectedSize] = useState(editCartItem?.selectedSize || "");
+  const [selectedColor, setSelectedColor] = useState(editCartItem?.selectedColor || "");
 
   // Zustand: Cart
   const addToCart = useCartStore(
     (state) => state.addToCart
   );
+  const updateCartItem = useCartStore((state) => state.updateCartItem);
 
   // Zustand: Wishlist
   const toggleWishlist = useWishlistStore(
@@ -104,9 +108,14 @@ const ProductDetails = () => {
       return;
     }
 
-    addToCart({ ...product, selectedSize, selectedColor }, quantity);
+    const updatedProduct = { ...product, selectedSize, selectedColor };
+    if (editCartItem) {
+      updateCartItem(editCartItem, updatedProduct, quantity);
+    } else {
+      addToCart(updatedProduct, quantity);
+    }
 
-    showToast("Added to cart", "success");
+    showToast(editCartItem ? "Cart item updated" : "Added to cart", "success");
   };
 
   // Add or remove wishlist item

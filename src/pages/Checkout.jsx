@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import useCartStore from "../store/cartStore";
 import useAuthStore from "../store/authStore";
@@ -19,12 +19,20 @@ const Checkout = () => {
   const showToast = useToastStore((state) => state.showToast);
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [showPayment, setShowPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [processing, setProcessing] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [completedOrder, setCompletedOrder] = useState(null);
+
+  useEffect(() => {
+    setShowPayment(false);
+    setPaymentMethod("");
+    setPaymentMessage("");
+    setCompletedOrder(null);
+  }, [location.key]);
 
   // Only selected cart items
   const selectedItems = cart.filter(
@@ -155,6 +163,13 @@ const Checkout = () => {
           <p className="mt-1 text-green-700">
             Order #{completedOrder.id} has been saved.
           </p>
+          <button
+            type="button"
+            onClick={() => navigate("/products")}
+            className="mt-4 rounded-lg bg-black px-4 py-2 font-semibold text-white hover:bg-gray-800"
+          >
+            Continue Shopping
+          </button>
         </div>
       )}
 

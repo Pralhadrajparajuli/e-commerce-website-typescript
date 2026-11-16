@@ -20,7 +20,7 @@ import {
   deleteProduct,
 } from "../api/productApi";
 import useToastStore from "../store/toastStore";
-import { deleteOrder, getOrders, updateOrderStatus } from "../api/orderApi";
+import { getOrders, updateOrderStatus } from "../api/orderApi";
 
 const Admin = () => {
   const queryClient = useQueryClient();
@@ -46,6 +46,8 @@ const Admin = () => {
 
   // Active admin section
   const [activeSection, setActiveSection] = useState("dashboard");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("All");
+  const [orderUserFilter, setOrderUserFilter] = useState("All");
 
   const [form, setForm] = useState({
     title: "",
@@ -292,19 +294,15 @@ const Admin = () => {
     }
   };
 
-  const handleDeleteOrder = (orderId) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this order?",
-    );
-
-    if (!confirmDelete) {
-      return;
-    }
-
-    deleteOrder(orderId)
-      .then(() => setOrders((current) => current.filter((order) => order.id !== orderId)))
-      .catch((error) => setError(error.message));
-  };
+  const orderUsers = [...new Set(orders.map((order) => order.userEmail).filter(Boolean))];
+  const filteredOrders = orders.filter((order) => {
+    const matchesStatus =
+      orderStatusFilter === "All" ||
+      (order.orderStatus || "Processing") === orderStatusFilter;
+    const matchesUser =
+      orderUserFilter === "All" || order.userEmail === orderUserFilter;
+    return matchesStatus && matchesUser;
+  });
 
   const isSaving =
     addProductMutation.isPending || updateProductMutation.isPending;
@@ -759,11 +757,43 @@ const Admin = () => {
                 <h2 className="text-xl font-bold">Orders</h2>
               </div>
 
-              {orders.length === 0 ? (
+              <div className="mb-6 flex flex-wrap gap-3">
+                {["Processing", "Shipped", "Delivered", "Cancelled", "All"].map(
+                  (status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => setOrderStatusFilter(status)}
+                      className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+                        orderStatusFilter === status
+                          ? "bg-black text-white"
+                          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
+                    >
+                      {status === "All" ? "History (All)" : status}
+                    </button>
+                  ),
+                )}
+                <select
+                  value={orderUserFilter}
+                  onChange={(event) => setOrderUserFilter(event.target.value)}
+                  className="rounded-lg border px-3 py-2 text-sm"
+                  aria-label="Filter orders by user"
+                >
+                  <option value="All">All users</option>
+                  {orderUsers.map((email) => (
+                    <option key={email} value={email}>
+                      {email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {filteredOrders.length === 0 ? (
                 <p className="text-gray-500">No orders found.</p>
               ) : (
                 <div className="space-y-6">
-                  {orders.map((order) => (
+                  {filteredOrders.map((order) => (
                     <div key={order.id} className="rounded-xl border p-5">
                       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                         <div>
@@ -791,13 +821,6 @@ const Admin = () => {
                             <option value="Cancelled">Cancelled</option>
                           </select>
 
-                          <button
-                            onClick={() => handleDeleteOrder(order.id)}
-                            aria-label="Delete order"
-                            className="rounded-lg bg-red-100 p-2 text-red-600 hover:bg-red-200"
-                          >
-                            <Trash2 size={18} />
-                          </button>
                         </div>
                       </div>
 

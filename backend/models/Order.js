@@ -19,6 +19,7 @@ const orderSchema = new mongoose.Schema(
     address: { type: String, default: "" },
     transactionUuid: { type: String, required: true },
     createdAt: { type: Date, default: Date.now },
+    hiddenFromUser: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

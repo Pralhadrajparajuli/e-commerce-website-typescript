@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Trash2 } from "lucide-react";
 
 import useAuthStore from "../store/authStore";
-import { deleteMyOrder, getOrders } from "../api/orderApi";
+import { cancelMyOrder, deleteMyOrder, getMyOrders } from "../api/orderApi";
 
 const Account = ({ showOrders = false }) => {
   const user = useAuthStore((state) => state.user);
@@ -13,6 +13,7 @@ const Account = ({ showOrders = false }) => {
   );
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [isEditing, setIsEditing] = useState(false);
 
@@ -28,13 +29,21 @@ const Account = ({ showOrders = false }) => {
 
   // Orders
   const [orders, setOrders] = useState([]);
-  const completedOrders = orders.filter((order) =>
-    ["Delivered", "Completed"].includes(order.orderStatus)
-  );
-  const activeOrders = orders.filter(
-    (order) => !["Delivered", "Completed"].includes(order.orderStatus)
-  );
-  const displayedOrders = [...activeOrders, ...completedOrders];
+  const orderView = location.pathname.endsWith("/cancelled")
+    ? "cancelled"
+    : location.pathname.endsWith("/completed") ||
+        location.pathname.endsWith("/history")
+      ? "completed"
+      : "active";
+  const displayedOrders = orders.filter((order) => {
+    if (orderView === "cancelled") return order.orderStatus === "Cancelled";
+    if (orderView === "completed") {
+      return ["Delivered", "Completed"].includes(order.orderStatus);
+    }
+    return !["Delivered", "Completed", "Cancelled"].includes(
+      order.orderStatus,
+    );
+  });
 
   // Update form when user information changes
   useEffect(() => {
@@ -50,16 +59,7 @@ const Account = ({ showOrders = false }) => {
     }
 
     try {
-      const savedOrders = await getOrders();
-      setOrders(
-        savedOrders
-          .filter((order) => order.userEmail === user.email)
-          .sort(
-            (a, b) =>
-              new Date(b.createdAt || 0) -
-              new Date(a.createdAt || 0),
-          ),
-      );
+      setOrders(await getMyOrders());
     } catch (error) {
       console.error("Error loading orders:", error);
       setError(error.message);
@@ -91,6 +91,25 @@ const Account = ({ showOrders = false }) => {
       await deleteMyOrder(orderId);
       setOrders((currentOrders) =>
         currentOrders.filter((order) => order.id !== orderId),
+      );
+    } catch (error) {
+      setError(error.message);
+    }
+  };
+
+  const handleCancelOrder = async (orderId) => {
+    if (!window.confirm("Are you sure you want to cancel this order?")) {
+      return;
+    }
+
+    try {
+      await cancelMyOrder(orderId);
+      setOrders((currentOrders) =>
+        currentOrders.map((order) =>
+          order.id === orderId
+            ? { ...order, orderStatus: "Cancelled" }
+            : order,
+        ),
       );
     } catch (error) {
       setError(error.message);
@@ -382,25 +401,51 @@ const Account = ({ showOrders = false }) => {
         {showOrders && <div className="mt-8 rounded-2xl bg-white p-8 shadow-sm">
           <h2 className="mb-6 text-3xl font-bold">My Orders</h2>
 
-          {orders.length === 0 ? (
+          {error && (
+            <div className="mb-5 rounded-lg bg-red-100 px-4 py-3 text-red-700">
+              {error}
+            </div>
+          )}
+
+          <nav className="mb-8 flex flex-wrap gap-2 border-b pb-4" aria-label="Order views">
+            {[
+              ["active", "Active Orders"],
+              ["cancelled", "Cancelled Orders"],
+              ["completed", "Completed / History"],
+            ].map(([view, label]) => (
+              <Link
+                key={view}
+                to={`/account/orders${
+                  view === "active"
+                    ? ""
+                    : view === "completed"
+                      ? "/history"
+                      : `/${view}`
+                }`}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+                  orderView === view
+                    ? "bg-black text-white"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+
+          {displayedOrders.length === 0 ? (
             <p className="text-gray-500">
-              You have no orders yet.
+              {orderView === "active"
+                ? "You have no active orders."
+                : orderView === "cancelled"
+                  ? "You have no cancelled orders."
+                  : "You have no completed orders yet."}
             </p>
           ) : (
             <div className="space-y-6">
-              {displayedOrders.map((order, index) => (
-                <Fragment key={order.id}>
-                {index === 0 && activeOrders.length > 0 && (
-                  <h3 className="border-b pb-2 text-xl font-semibold">
-                    Active Orders
-                  </h3>
-                )}
-                {index === activeOrders.length && completedOrders.length > 0 && (
-                  <h3 className="border-b pb-2 pt-6 text-xl font-semibold">
-                    Completed Orders
-                  </h3>
-                )}
+              {displayedOrders.map((order) => (
                 <div
+                  key={order.id}
                   className="rounded-xl border p-5"
                 >
                   {/* Order Header */}
@@ -434,14 +479,25 @@ const Account = ({ showOrders = false }) => {
                     >
                           {order.orderStatus || "Processing"}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteOrder(order.id)}
-                        aria-label={`Delete order ${order.id}`}
-                        className="rounded-lg bg-red-100 p-2 text-red-600 hover:bg-red-200"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                      {order.orderStatus === "Processing" && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelOrder(order.id)}
+                          className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                        >
+                          Cancel Order
+                        </button>
+                      )}
+                      {orderView !== "active" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOrder(order.id)}
+                          aria-label={`Delete order ${order.id}`}
+                          className="rounded-lg bg-red-100 p-2 text-red-600 hover:bg-red-200"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -562,7 +618,6 @@ const Account = ({ showOrders = false }) => {
                     )}
                   </div>
                 </div>
-                </Fragment>
               ))}
             </div>
           )}

@@ -4,13 +4,13 @@ import { useNavigate } from "react-router-dom";
 import useCartStore from "../store/cartStore";
 import useAuthStore from "../store/authStore";
 import useToastStore from "../store/toastStore";
+import { saveOrder } from "../api/orderApi";
 
 const Payment = () => {
   const navigate = useNavigate();
 
   // Zustand stores
   const cart = useCartStore((state) => state.cart);
-  const cartTotal = useCartStore((state) => state.cartTotal);
   const removeSelectedItems = useCartStore(
     (state) => state.removeSelectedItems
   );
@@ -52,10 +52,9 @@ const Payment = () => {
     setLoading(true);
     setMessage("");
 
-    // Simulate payment processing
-    setTimeout(() => {
+    // Simulate payment processing, then persist the order in MongoDB.
+    setTimeout(async () => {
       const newOrder = {
-        id: Date.now(),
         userName: user.name,
         userEmail: user.email,
         items: itemsToPay.map((item) => ({
@@ -72,29 +71,23 @@ const Payment = () => {
         createdAt: new Date().toISOString(),
       };
 
-      // Save the order
-      const existingOrders = JSON.parse(
-        localStorage.getItem("orders") || "[]"
-      );
+      try {
+        await saveOrder(newOrder);
 
-      localStorage.setItem(
-        "orders",
-        JSON.stringify([...existingOrders, newOrder])
-      );
+        // Remove purchased items only after the database confirms the order.
+        removeSelectedItems();
+        setMessage(`Payment successful using ${paymentMethod}!`);
+        showToast("Payment successful! Your order has been placed.");
 
-      // Remove purchased items from the cart.
-      // The cart store should remove selected items when selection is used.
-      removeSelectedItems();
-
-      setLoading(false);
-      setMessage(`Payment successful using ${paymentMethod}!`);
-
-      showToast("Payment successful! Your order has been placed.");
-
-      // Navigate to the Account page after a short delay.
-      setTimeout(() => {
-        navigate("/account");
-      }, 1500);
+        setTimeout(() => {
+          navigate("/account/orders");
+        }, 1500);
+      } catch (error) {
+        console.error("Error saving order:", error);
+        setMessage(error.message || "Payment could not be completed. Please try again.");
+      } finally {
+        setLoading(false);
+      }
     }, 1500);
   };
 

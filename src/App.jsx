@@ -48,6 +48,9 @@ const App = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/account" element={<Account />} />
         <Route path="/account/orders" element={<AccountOrders />} />
+        <Route path="/account/orders/cancelled" element={<AccountOrders />} />
+        <Route path="/account/orders/completed" element={<AccountOrders />} />
+        <Route path="/account/orders/history" element={<AccountOrders />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/payment" element={<Payment />} />

@@ -38,8 +38,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
     return null;
   }
 
-  const handleRemove = (id) => {
-    removeFromCart(id);
+  const handleRemove = (item) => {
+    removeFromCart(item);
 
     showToast("Product removed from cart", "error");
   };
@@ -114,7 +114,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                     <input
                       type="checkbox"
                       checked={item.selected || false}
-                      onChange={() => toggleSelection(item.id)}
+                      onChange={() => toggleSelection(item)}
                       className="h-4 w-4"
                     />
                   </div>
@@ -151,7 +151,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                     <div className="mt-3 flex items-center justify-between">
                       <div className="flex items-center rounded-lg border">
                         <button
-                          onClick={() => decreaseQuantity(item.id)}
+                          onClick={() => decreaseQuantity(item)}
                           className="p-2 hover:bg-gray-100"
                         >
                           <Minus size={14} />
@@ -160,7 +160,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                         <span className="px-3 text-sm">{item.quantity}</span>
 
                         <button
-                          onClick={() => increaseQuantity(item.id)}
+                          onClick={() => increaseQuantity(item)}
                           className="p-2 hover:bg-gray-100"
                         >
                           <Plus size={14} />
@@ -169,10 +169,22 @@ const CartDrawer = ({ isOpen, onClose }) => {
 
                       {/* Delete */}
                       <button
-                        onClick={() => handleRemove(item.id)}
+                        onClick={() => handleRemove(item)}
                         className="text-gray-400 hover:text-red-500"
                       >
                         <Trash2 size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          navigate(`/product/${item.id}`, {
+                            state: { editCartItem: item },
+                          });
+                        }}
+                        className="text-sm font-semibold text-blue-600 hover:text-blue-800"
+                      >
+                        Edit
                       </button>
                     </div>
                   </div>

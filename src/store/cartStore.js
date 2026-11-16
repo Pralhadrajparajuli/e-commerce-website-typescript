@@ -10,6 +10,23 @@ const persistCart = (cart) => {
   });
 };
 
+const sameCartItem = (item, product) =>
+  String(item.id) === String(product.id) &&
+  (item.selectedSize || "") === (product.selectedSize || "") &&
+  (item.selectedColor || "") === (product.selectedColor || "");
+
+const mergeCartItems = (cart) =>
+  cart.reduce((merged, item) => {
+    const existing = merged.find((candidate) => sameCartItem(candidate, item));
+    if (existing) {
+      existing.quantity += Number(item.quantity) || 0;
+      existing.selected = existing.selected || item.selected;
+    } else {
+      merged.push({ ...item, quantity: Number(item.quantity) || 1 });
+    }
+    return merged;
+  }, []);
+
 const useCartStore = create((set, get) => ({
   cart: [],
 
@@ -18,7 +35,7 @@ const useCartStore = create((set, get) => ({
 
     try {
       const data = await getUserData();
-      set({ cart: data.cart || [] });
+      set({ cart: mergeCartItems(data.cart || []) });
     } catch (error) {
       useToastStore.getState().showToast(error.message, "error");
     }
@@ -30,17 +47,12 @@ const useCartStore = create((set, get) => ({
     let updatedCart;
     set((state) => {
       const existingProduct = state.cart.find(
-        (item) =>
-          item.id === product.id &&
-          (item.selectedSize || "") === (product.selectedSize || "") &&
-          (item.selectedColor || "") === (product.selectedColor || "")
+        (item) => sameCartItem(item, product)
       );
 
       if (existingProduct) {
         updatedCart = state.cart.map((item) =>
-          item.id === product.id
-            && (item.selectedSize || "") === (product.selectedSize || "")
-            && (item.selectedColor || "") === (product.selectedColor || "")
+          sameCartItem(item, product)
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
@@ -64,10 +76,10 @@ const useCartStore = create((set, get) => ({
     persistCart(updatedCart || get().cart);
   },
 
-  increaseQuantity: (id) => {
+  increaseQuantity: (cartItem) => {
     set((state) => ({
       cart: state.cart.map((item) =>
-        item.id === id
+        sameCartItem(item, cartItem)
           ? {
               ...item,
               quantity: item.quantity + 1,
@@ -78,11 +90,11 @@ const useCartStore = create((set, get) => ({
     persistCart(get().cart);
   },
 
-  decreaseQuantity: (id) => {
+  decreaseQuantity: (cartItem) => {
     set((state) => ({
       cart: state.cart
         .map((item) =>
-          item.id === id
+          sameCartItem(item, cartItem)
             ? {
                 ...item,
                 quantity: item.quantity - 1,
@@ -94,19 +106,19 @@ const useCartStore = create((set, get) => ({
     persistCart(get().cart);
   },
 
-  removeFromCart: (id) => {
+  removeFromCart: (cartItem) => {
     set((state) => ({
       cart: state.cart.filter(
-        (item) => item.id !== id
+        (item) => !sameCartItem(item, cartItem)
       ),
     }));
     persistCart(get().cart);
   },
 
-  toggleSelection: (id) => {
+  toggleSelection: (cartItem) => {
     set((state) => ({
       cart: state.cart.map((item) =>
-        item.id === id
+        sameCartItem(item, cartItem)
           ? {
               ...item,
               selected: !item.selected,
@@ -144,6 +156,25 @@ const useCartStore = create((set, get) => ({
       ),
     }));
     persistCart(get().cart);
+  },
+
+  updateCartItem: (originalItem, product, quantity) => {
+    let updatedCart;
+    set((state) => {
+      const withoutOriginal = state.cart.filter(
+        (item) => !sameCartItem(item, originalItem),
+      );
+      const existing = withoutOriginal.find((item) => sameCartItem(item, product));
+      updatedCart = existing
+        ? withoutOriginal.map((item) =>
+            sameCartItem(item, product)
+              ? { ...item, quantity: item.quantity + quantity }
+              : item,
+          )
+        : [...withoutOriginal, { ...product, quantity, selected: originalItem.selected }];
+      return { cart: updatedCart };
+    });
+    persistCart(updatedCart || get().cart);
   },
 
   clearCart: () => {
