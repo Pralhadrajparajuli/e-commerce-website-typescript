@@ -1,16 +1,33 @@
-# React + Vite
+# E-commerce Store
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React/Vite frontend and Express/Mongoose backend are written in TypeScript.
+The frontend uses Jest and React Testing Library for UI tests.
 
-Currently, two official plugins are available:
+## Frontend
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm install
+npm run dev
+npm run build
+npm test
+npm run lint
+```
 
-## React Compiler
+## Backend
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```sh
+npm --prefix backend install
+npm --prefix backend run dev
+npm --prefix backend run build
+npm --prefix backend test
+npm --prefix backend start
+```
 
-## Expanding the ESLint configuration
+Set the backend environment variables required by the server before starting
+it. The frontend expects the API at `http://localhost:5001`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Tests
+
+Add UI tests beside the relevant component or page using `.test.tsx`. Jest runs
+tests in the jsdom environment; React Testing Library helpers and
+`@testing-library/jest-dom` matchers are available.
