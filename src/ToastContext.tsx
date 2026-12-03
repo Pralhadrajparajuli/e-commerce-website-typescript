@@ -28,7 +28,7 @@ export const ToastProvider = ({ children }: PropsWithChildren) => {
       {/* Toast Message - Bottom Right */}
       {message && (
             <div
-      className={`fixed top-6 right-6 z-[100] rounded-lg px-6 py-3 text-white shadow-lg ${
+      className={`fixed left-4 right-4 top-4 z-[100] rounded-lg px-4 py-3 text-white shadow-lg sm:left-auto sm:right-6 sm:top-6 sm:w-fit sm:px-6 ${
         type === "success"
           ? "bg-green-500"
           : type === "error"

@@ -98,11 +98,11 @@ const Payment = () => {
   return (
     <div className="min-h-screen bg-gray-50 px-4 py-10">
       <div className="mx-auto max-w-5xl">
-        <h1 className="mb-8 text-3xl font-bold">Payment</h1>
+        <h1 className="mb-6 text-2xl font-bold sm:mb-8 sm:text-3xl">Payment</h1>
 
         <div className="grid gap-8 md:grid-cols-2">
           {/* Payment Methods */}
-          <div className="rounded-xl bg-white p-6 shadow">
+          <div className="rounded-xl bg-white p-4 shadow sm:p-6">
             <h2 className="mb-5 text-xl font-semibold">
               Select Payment Method
             </h2>
@@ -162,7 +162,7 @@ const Payment = () => {
           </div>
 
           {/* Order Summary */}
-          <div className="rounded-xl bg-white p-6 shadow">
+          <div className="rounded-xl bg-white p-4 shadow sm:p-6">
             <h2 className="mb-5 text-xl font-semibold">Order Summary</h2>
 
             <div className="space-y-4">

@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Search, Heart, ShoppingCart, User, ChevronDown } from "lucide-react";
+import {
+  Search,
+  Heart,
+  ShoppingCart,
+  User,
+  ChevronDown,
+  Menu,
+  X,
+} from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import useCartStore from "../store/cartStore";
@@ -43,6 +51,7 @@ const Header = () => {
 
   // Product dropdown
   const [productsOpen, setProductsOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // User dropdown
   const [userOpen, setUserOpen] = useState(false);
@@ -58,6 +67,7 @@ const Header = () => {
 
     if (searchText.trim()) {
       navigate(`/products?search=${encodeURIComponent(searchText.trim())}`);
+      setMobileMenuOpen(false);
     }
   };
 
@@ -71,20 +81,39 @@ const Header = () => {
   return (
     <>
       <header className="bg-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl items-center gap-8 px-6 py-4">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-8 lg:py-4">
           {/* Logo */}
-          <Link to="/" className="flex shrink-0 items-center gap-2">
+          <Link to="/" className="order-0 flex shrink-0 items-center gap-2">
             <img
               src="/src/assets/logo.svg"
               alt="TechStore Logo"
-              className="h-20 w-30 object-contain"
+              className="h-14 w-24 object-contain lg:h-20 lg:w-30"
             />
           </Link>
 
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-label={
+              mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
+            aria-expanded={mobileMenuOpen}
+            className="order-1 rounded-lg border p-2 lg:hidden"
+          >
+            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+
           {/* Navbar */}
-          <nav className="flex items-center gap-7 text-base font-semibold">
+          <nav
+            aria-label="Main navigation"
+            className={`${mobileMenuOpen ? "flex" : "hidden"} order-4 w-full flex-col items-stretch gap-1 border-t pt-2 text-sm font-semibold lg:order-none lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-7 lg:border-0 lg:pt-0 lg:text-base`}
+          >
             {/* Home */}
-            <Link to="/" className="whitespace-nowrap hover:text-blue-600">
+            <Link
+              to="/"
+              onClick={() => setMobileMenuOpen(false)}
+              className="whitespace-nowrap rounded px-2 py-2 hover:text-blue-600 lg:px-0"
+            >
               Home
             </Link>
 
@@ -93,7 +122,7 @@ const Header = () => {
               <button
                 type="button"
                 onClick={() => setProductsOpen(!productsOpen)}
-                className="flex items-center gap-1 whitespace-nowrap hover:text-blue-600"
+                className="flex w-full items-center gap-1 whitespace-nowrap rounded px-2 py-2 text-left hover:text-blue-600 lg:w-auto lg:px-0"
               >
                 Products
                 <ChevronDown
@@ -111,7 +140,10 @@ const Header = () => {
                       <Link
                         key={category}
                         to={`/products/${encodeURIComponent(category)}`}
-                        onClick={() => setProductsOpen(false)}
+                        onClick={() => {
+                          setProductsOpen(false);
+                          setMobileMenuOpen(false);
+                        }}
                         className="block px-4 py-3 capitalize hover:bg-gray-100 hover:text-blue-600"
                       >
                         {category}
@@ -126,7 +158,10 @@ const Header = () => {
                   <div className="mt-2 border-t pt-2">
                     <Link
                       to="/products"
-                      onClick={() => setProductsOpen(false)}
+                      onClick={() => {
+                        setProductsOpen(false);
+                        setMobileMenuOpen(false);
+                      }}
                       className="block px-4 py-3 font-semibold hover:bg-gray-100 hover:text-blue-600"
                     >
                       View All Products
@@ -139,13 +174,18 @@ const Header = () => {
             {/* Shop */}
             <Link
               to="/products"
-              className="whitespace-nowrap hover:text-blue-600"
+              onClick={() => setMobileMenuOpen(false)}
+              className="whitespace-nowrap rounded px-2 py-2 hover:text-blue-600 lg:px-0"
             >
               Shop
             </Link>
 
             {/* Sale */}
-            <Link to="/sale" className="whitespace-nowrap hover:text-blue-600">
+            <Link
+              to="/sale"
+              onClick={() => setMobileMenuOpen(false)}
+              className="whitespace-nowrap rounded px-2 py-2 hover:text-blue-600 lg:px-0"
+            >
               Sale
             </Link>
           </nav>
@@ -153,7 +193,7 @@ const Header = () => {
           {/* Search */}
           <form
             onSubmit={handleSearch}
-            className="ml-auto flex w-64 items-center rounded-lg border px-3 py-2"
+            className="order-3 flex w-full items-center rounded-lg border px-3 py-2 lg:order-none lg:ml-auto lg:w-64"
           >
             <Search size={20} />
 
@@ -167,13 +207,13 @@ const Header = () => {
           </form>
 
           {/* Icons */}
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="order-2 ml-auto flex shrink-0 items-center gap-2 lg:order-none lg:ml-0 lg:gap-3">
             {/* Wishlist */}
             <button
               type="button"
               onClick={() => setWishlistOpen(true)}
               aria-label="Open wishlist"
-              className="relative rounded-lg border p-2.5 transition hover:bg-gray-100 hover:text-blue-600"
+              className="relative rounded-lg border p-2 transition hover:bg-gray-100 hover:text-blue-600 sm:p-2.5"
             >
               <Heart size={22} />
 
@@ -189,7 +229,7 @@ const Header = () => {
               type="button"
               onClick={() => setCartOpen(true)}
               aria-label="Open cart"
-              className="relative rounded-lg border p-2.5 transition hover:bg-gray-100 hover:text-blue-600"
+              className="relative rounded-lg border p-2 transition hover:bg-gray-100 hover:text-blue-600 sm:p-2.5"
             >
               <ShoppingCart size={22} />
 
@@ -206,7 +246,7 @@ const Header = () => {
                 type="button"
                 onClick={() => setUserOpen(!userOpen)}
                 aria-label="Open user menu"
-                className="rounded-lg border p-2.5 transition hover:bg-gray-100 hover:text-blue-600"
+                className="rounded-lg border p-2 transition hover:bg-gray-100 hover:text-blue-600 sm:p-2.5"
               >
                 <User size={22} />
               </button>

@@ -11,13 +11,16 @@
     "test": "jest --runInBand"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.10",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-query": "^5.104.2",
     "lucide-react": "^1.47.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-hook-form": "^7.92.0",
     "react-router-dom": "^7.18.4",
     "tailwindcss": "^4.3.3",
+    "zod": "^4.6.7",
     "zustand": "^5.0.15"
   },
   "devDependencies": {

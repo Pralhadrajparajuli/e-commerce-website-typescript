@@ -41,20 +41,23 @@ const Checkout = () => {
   );
 
   // Total of selected items
-  const cartTotal = selectedItems.reduce(
-    (total, item) =>
-      total + item.price * item.quantity,
-    0
+  const cartTotal = Number(
+    selectedItems
+      .reduce(
+        (total, item) => total + item.price * item.quantity,
+        0,
+      )
+      .toFixed(2),
   );
 
   const deliveryCharge = cartTotal >= 100 ? 0 : 10;
 
-  const total = cartTotal + deliveryCharge;
+  const total = Number((cartTotal + deliveryCharge).toFixed(2));
 
   // No selected items
   if (selectedItems.length === 0 && !completedOrder) {
     return (
-      <div className="mx-auto max-w-4xl px-6 py-20 text-center">
+      <div className="mx-auto max-w-4xl px-4 py-14 text-center sm:px-6 sm:py-20">
         <h1 className="mb-4 text-3xl font-bold">
           No Products Selected
         </h1>
@@ -153,8 +156,8 @@ const Checkout = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-10">
-      <h1 className="mb-8 text-3xl font-bold">Checkout</h1>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+      <h1 className="mb-6 text-2xl font-bold sm:mb-8 sm:text-3xl">Checkout</h1>
 
       {completedOrder && (
         <div className="mb-8 rounded-2xl border border-green-200 bg-green-50 p-6">
@@ -178,7 +181,7 @@ const Checkout = () => {
         {/* LEFT SIDE */}
         <div className="space-y-6 lg:col-span-2">
           {/* User Details */}
-          <div className="rounded-2xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border bg-white p-4 shadow-sm sm:p-6">
             <h2 className="mb-5 text-xl font-bold">
               User Details
             </h2>
@@ -207,7 +210,7 @@ const Checkout = () => {
           </div>
 
           {/* Shipping Address */}
-          <div className="rounded-2xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border bg-white p-4 shadow-sm sm:p-6">
             <h2 className="mb-5 text-xl font-bold">
               Shipping Address
             </h2>
@@ -235,7 +238,7 @@ const Checkout = () => {
           </div>
 
           {/* Delivery Items */}
-          <div className="rounded-2xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border bg-white p-4 shadow-sm sm:p-6">
             <h2 className="mb-5 text-xl font-bold">
               Delivery Items
             </h2>
@@ -302,7 +305,7 @@ const Checkout = () => {
 
         {/* RIGHT SIDE */}
         <div className="lg:col-span-1">
-          <div className="sticky top-6 rounded-2xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border bg-white p-4 shadow-sm sm:p-6 lg:sticky lg:top-6">
             <h2 className="mb-6 text-xl font-bold">
               Order Summary
             </h2>

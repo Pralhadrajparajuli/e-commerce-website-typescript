@@ -16,10 +16,10 @@ const CategorySection = ({ products = [] }: CategorySectionProps) => {
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-12">
+    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
       {/* Title */}
       <div className="mb-8">
-        <h2 className="text-3xl font-bold text-gray-900">
+        <h2 className="text-2xl font-bold text-gray-900 sm:text-3xl">
           Shop by Category
         </h2>
 
@@ -29,7 +29,7 @@ const CategorySection = ({ products = [] }: CategorySectionProps) => {
       </div>
 
       {/* Categories */}
-      <div className="grid grid-cols-4 gap-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
         {categories.map((category) => {
           const product = products.find(
             (item) => item.category === category
@@ -48,7 +48,7 @@ const CategorySection = ({ products = [] }: CategorySectionProps) => {
               className="group"
             >
               {/* Image box */}
-              <div className="h-64 overflow-hidden rounded-2xl bg-gray-100 p-5">
+              <div className="h-40 overflow-hidden rounded-2xl bg-gray-100 p-3 sm:h-52 sm:p-4 lg:h-64 lg:p-5">
                 <img
                   src={productImage}
                   alt={category}
@@ -58,7 +58,7 @@ const CategorySection = ({ products = [] }: CategorySectionProps) => {
               </div>
 
               {/* Category title */}
-              <h3 className="mt-4 text-lg font-semibold capitalize text-gray-900 group-hover:text-blue-600">
+              <h3 className="mt-3 break-words text-base font-semibold capitalize text-gray-900 group-hover:text-blue-600 sm:mt-4 sm:text-lg">
                 {category}
               </h3>
             </Link>

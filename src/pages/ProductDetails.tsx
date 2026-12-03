@@ -150,11 +150,11 @@ const ProductDetails = () => {
   const isAvailable = !hasStockData || stock > 0;
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-12">
-      <div className="grid grid-cols-1 gap-12 md:grid-cols-2">
+    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
         {/* Product Image */}
         <div>
-          <div className="relative flex min-h-[500px] items-center justify-center rounded-2xl bg-gray-100 p-10">
+          <div className="relative flex min-h-[300px] items-center justify-center rounded-2xl bg-gray-100 p-5 sm:min-h-[400px] sm:p-8 lg:min-h-[500px] lg:p-10">
             {productImage ? (
               <img
                 src={productImage}
@@ -220,7 +220,7 @@ const ProductDetails = () => {
             {product.category}
           </p>
 
-          <h1 className="text-4xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold text-gray-900 sm:text-4xl">
             {product.title}
           </h1>
 

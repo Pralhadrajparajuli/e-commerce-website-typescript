@@ -23,20 +23,20 @@ const WishlistDrawer = ({ isOpen, onClose }: WishlistDrawerProps) => {
       />
 
       {/* Wishlist drawer */}
-      <div className="fixed right-0 top-0 z-50 flex h-full w-[400px] flex-col bg-white shadow-2xl">
+      <div className="fixed right-0 top-0 z-50 flex h-full w-full max-w-[400px] flex-col bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b px-6 py-5">
+        <div className="flex items-center justify-between border-b px-4 py-4 sm:px-6 sm:py-5">
           <h2 className="text-xl font-bold">
             My Wishlist
           </h2>
 
-          <button onClick={onClose}>
+          <button type="button" onClick={onClose} aria-label="Close wishlist">
             <X size={24} />
           </button>
         </div>
 
         {/* Wishlist items */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
           {wishlist.length === 0 ? (
             <div className="flex h-full items-center justify-center">
               <p className="text-gray-500">

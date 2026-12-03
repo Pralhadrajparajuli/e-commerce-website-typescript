@@ -21,19 +21,57 @@ import {
 } from "../api/productApi";
 import useToastStore from "../store/toastStore";
 import { getOrders, updateOrderStatus } from "../api/orderApi";
-import type { ChangeEvent, FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import type { Order, Product, ProductInput, User } from "../types";
 
-interface ProductForm {
-  title: string;
-  price: string;
-  category: string;
-  image: string;
-  description: string;
-  colors: string;
-  stock: string;
-  soldCount: string;
-}
+const productFormSchema = z.object({
+  title: z.string().trim().min(1, "Please fill in title, price and category."),
+  price: z
+    .string()
+    .trim()
+    .min(1, "Please fill in title, price and category.")
+    .refine(
+      (value) => Number.isFinite(Number(value)) && Number(value) > 0,
+      "Price must be greater than zero.",
+    ),
+  category: z.string().trim().min(1, "Please fill in title, price and category."),
+  image: z.string().trim(),
+  description: z.string().trim(),
+  colors: z.string(),
+  stock: z
+    .string()
+    .trim()
+    .min(
+      1,
+      "Stock and sold quantity must be whole numbers zero or greater.",
+    )
+    .refine(
+      (value) => Number.isInteger(Number(value)) && Number(value) >= 0,
+      "Stock and sold quantity must be whole numbers zero or greater.",
+    ),
+  soldCount: z
+    .string()
+    .trim()
+    .refine(
+      (value) => Number.isInteger(Number(value)) && Number(value) >= 0,
+      "Stock and sold quantity must be whole numbers zero or greater.",
+    ),
+});
+
+type ProductFormValues = z.infer<typeof productFormSchema>;
+
+const emptyProductForm: ProductFormValues = {
+  title: "",
+  price: "",
+  category: "",
+  image: "",
+  description: "",
+  colors: "",
+  stock: "",
+  soldCount: "0",
+};
 
 const Admin = () => {
   const queryClient = useQueryClient();
@@ -62,15 +100,14 @@ const Admin = () => {
   const [orderStatusFilter, setOrderStatusFilter] = useState("All");
   const [orderUserFilter, setOrderUserFilter] = useState("All");
 
-  const [form, setForm] = useState<ProductForm>({
-    title: "",
-    price: "",
-    category: "",
-    image: "",
-    description: "",
-    colors: "",
-    stock: "",
-    soldCount: "0",
+  const {
+    register: registerField,
+    handleSubmit,
+    reset: resetProductForm,
+    formState: { errors: productFormErrors },
+  } = useForm<ProductFormValues>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: emptyProductForm,
   });
 
   // Load orders from MongoDB and users from localStorage.
@@ -95,17 +132,7 @@ const Admin = () => {
 
   // Reset form
   const resetForm = () => {
-    setForm({
-      title: "",
-      price: "",
-      category: "",
-      image: "",
-      description: "",
-      colors: "",
-      stock: "",
-      soldCount: "0",
-    });
-
+    resetProductForm(emptyProductForm);
     setEditingProduct(null);
     setShowForm(false);
   };
@@ -167,75 +194,31 @@ const Admin = () => {
     },
   });
 
-  // Update form fields
-  const handleChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-  ) => {
-    const { name, value } = e.target;
-
-    setForm((previousForm) => ({
-      ...previousForm,
-      [name]: value,
-    }));
-  };
-
-  // Validate product form
-  const validateForm = () => {
-    if (!form.title.trim() || !form.price || !form.category.trim()) {
-      setError("Please fill in title, price and category.");
-      return false;
-    }
-
-    if (!Number.isFinite(Number(form.price)) || Number(form.price) <= 0) {
-      setError("Price must be greater than zero.");
-      return false;
-    }
-
-    if (
-      !form.stock.trim() ||
-      !Number.isInteger(Number(form.stock)) ||
-      Number(form.stock) < 0 ||
-      !Number.isInteger(Number(form.soldCount)) ||
-      Number(form.soldCount) < 0
-    ) {
-      setError("Stock and sold quantity must be whole numbers zero or greater.");
-      return false;
-    }
-
-    return true;
-  };
+  const toProductInput = (values: ProductFormValues): ProductInput => ({
+    title: values.title,
+    price: Number(values.price),
+    category: values.category,
+    description: values.description,
+    image: values.image,
+    thumbnail: values.image,
+    images: values.image ? [values.image] : [],
+    colors: values.colors.split(",").map((color) => color.trim()).filter(Boolean),
+    sizes: [],
+    stock: Number(values.stock),
+    soldCount: Number(values.soldCount),
+  });
 
   // Add product to MongoDB
-  const handleAddProduct = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!validateForm()) {
-      return;
-    }
-
-    const newProduct: ProductInput = {
-      title: form.title.trim(),
-      price: Number(form.price),
-      category: form.category.trim(),
-      description: form.description.trim(),
-      image: form.image.trim(),
-      thumbnail: form.image.trim(),
-      images: form.image.trim() ? [form.image.trim()] : [],
-      colors: form.colors.split(",").map((color) => color.trim()).filter(Boolean),
-      sizes: [],
-      stock: Number(form.stock),
-      soldCount: Number(form.soldCount),
-    };
-
+  const handleAddProduct = (values: ProductFormValues) => {
     setError("");
-    addProductMutation.mutate(newProduct);
+    addProductMutation.mutate(toProductInput(values));
   };
 
   // Start editing a product
   const handleEdit = (product: Product) => {
     setEditingProduct(product);
 
-    setForm({
+    resetProductForm({
       title: product.title || "",
       price: String(product.price ?? ""),
       category: product.category || "",
@@ -251,37 +234,17 @@ const Admin = () => {
   };
 
   // Update product in MongoDB
-  const handleUpdateProduct = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!validateForm()) {
-      return;
-    }
-
+  const handleUpdateProduct = (values: ProductFormValues) => {
     if (!editingProduct) {
       setError("No product selected for editing.");
       return;
     }
 
-    const updatedProduct: ProductInput = {
-      title: form.title.trim(),
-      price: Number(form.price),
-      category: form.category.trim(),
-      description: form.description.trim(),
-      image: form.image.trim(),
-      thumbnail: form.image.trim(),
-      images: form.image.trim() ? [form.image.trim()] : [],
-      colors: form.colors.split(",").map((color) => color.trim()).filter(Boolean),
-      sizes: [],
-      stock: Number(form.stock),
-      soldCount: Number(form.soldCount),
-    };
-
     setError("");
 
     updateProductMutation.mutate({
       id: editingProduct.id,
-      product: updatedProduct,
+      product: toProductInput(values),
     });
   };
 
@@ -328,22 +291,22 @@ const Admin = () => {
 
   return (
     <div className="min-h-screen bg-gray-100">
-      <div className="mx-auto flex max-w-7xl gap-6 p-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 p-3 sm:gap-6 sm:p-6 lg:flex-row">
         {/* Sidebar */}
-        <aside className="w-64 shrink-0 rounded-xl bg-white p-4 shadow-sm">
-          <div className="mb-6 px-3">
+        <aside className="w-full shrink-0 rounded-xl bg-white p-3 shadow-sm sm:p-4 lg:w-64">
+          <div className="mb-3 px-2 sm:mb-6 sm:px-3">
             <h1 className="text-xl font-bold text-gray-900">Admin Panel</h1>
 
             <p className="mt-1 text-sm text-gray-500">TechStore</p>
           </div>
 
-          <nav className="space-y-2">
+          <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
             <button
               onClick={() => {
                 setActiveSection("dashboard");
                 setError("");
               }}
-              className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left font-medium ${
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium sm:gap-3 sm:px-4 sm:py-3 sm:text-base ${
                 activeSection === "dashboard"
                   ? "bg-black text-white"
                   : "text-gray-700 hover:bg-gray-100"
@@ -358,7 +321,7 @@ const Admin = () => {
                 setActiveSection("products");
                 setError("");
               }}
-              className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left font-medium ${
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium sm:gap-3 sm:px-4 sm:py-3 sm:text-base ${
                 activeSection === "products"
                   ? "bg-black text-white"
                   : "text-gray-700 hover:bg-gray-100"
@@ -373,7 +336,7 @@ const Admin = () => {
                 setActiveSection("orders");
                 setError("");
               }}
-              className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left font-medium ${
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium sm:gap-3 sm:px-4 sm:py-3 sm:text-base ${
                 activeSection === "orders"
                   ? "bg-black text-white"
                   : "text-gray-700 hover:bg-gray-100"
@@ -388,7 +351,7 @@ const Admin = () => {
                 setActiveSection("users");
                 setError("");
               }}
-              className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left font-medium ${
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium sm:gap-3 sm:px-4 sm:py-3 sm:text-base ${
                 activeSection === "users"
                   ? "bg-black text-white"
                   : "text-gray-700 hover:bg-gray-100"
@@ -401,12 +364,12 @@ const Admin = () => {
         </aside>
 
         {/* Main Content */}
-        <main className="min-w-0 flex-1">
+        <main className="min-w-0 w-full flex-1">
           {/* Dashboard */}
           {activeSection === "dashboard" && (
             <>
               <div className="mb-8">
-                <h1 className="text-3xl font-bold text-gray-900">
+                <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
                   Admin Dashboard
                 </h1>
 
@@ -481,17 +444,7 @@ const Admin = () => {
                   onClick={() => {
                     setEditingProduct(null);
 
-                    setForm({
-                      title: "",
-                      price: "",
-                      category: "",
-                      image: "",
-                      description: "",
-                      colors: "",
-                      stock: "",
-                      soldCount: "0",
-                    });
-
+                    resetProductForm(emptyProductForm);
                     setShowForm(true);
                     setError("");
                   }}
@@ -530,26 +483,28 @@ const Admin = () => {
                   </div>
 
                   <form
-                    onSubmit={
-                      editingProduct ? handleUpdateProduct : handleAddProduct
-                    }
+                    noValidate
+                    onSubmit={handleSubmit(
+                      editingProduct ? handleUpdateProduct : handleAddProduct,
+                    )}
                     className="grid gap-4 md:grid-cols-2"
                   >
                     <input
                       type="text"
-                      name="title"
                       placeholder="Product title"
-                      value={form.title}
-                      onChange={handleChange}
+                      {...registerField("title")}
                       className="rounded-lg border px-4 py-3 outline-none focus:border-black"
                     />
+                    {productFormErrors.title && (
+                      <p role="alert" className="text-sm text-red-600">
+                        {productFormErrors.title.message}
+                      </p>
+                    )}
 
                     <input
                       type="text"
-                      name="colors"
                       placeholder="Colors (comma separated)"
-                      value={form.colors}
-                      onChange={handleChange}
+                      {...registerField("colors")}
                       className="rounded-lg border px-4 py-3 outline-none focus:border-black"
                     />
 
@@ -557,49 +512,54 @@ const Admin = () => {
                       Quantity Available
                       <input
                         type="number"
-                        name="stock"
                         min="0"
                         placeholder="Enter available quantity"
-                        value={form.stock}
-                        onChange={handleChange}
+                        {...registerField("stock")}
                         className="rounded-lg border px-4 py-3 font-normal outline-none focus:border-black"
                       />
                     </label>
+                    {productFormErrors.stock && (
+                      <p role="alert" className="text-sm text-red-600">
+                        {productFormErrors.stock.message}
+                      </p>
+                    )}
 
                     <input
                       type="number"
-                      name="price"
                       placeholder="Price"
                       min="0.01"
                       step="0.01"
-                      value={form.price}
-                      onChange={handleChange}
+                      {...registerField("price")}
                       className="rounded-lg border px-4 py-3 outline-none focus:border-black"
                     />
+                    {productFormErrors.price && (
+                      <p role="alert" className="text-sm text-red-600">
+                        {productFormErrors.price.message}
+                      </p>
+                    )}
 
                     <input
                       type="text"
-                      name="category"
                       placeholder="Category"
-                      value={form.category}
-                      onChange={handleChange}
+                      {...registerField("category")}
                       className="rounded-lg border px-4 py-3 outline-none focus:border-black"
                     />
+                    {productFormErrors.category && (
+                      <p role="alert" className="text-sm text-red-600">
+                        {productFormErrors.category.message}
+                      </p>
+                    )}
 
                     <input
                       type="text"
-                      name="image"
                       placeholder="Image URL"
-                      value={form.image}
-                      onChange={handleChange}
+                      {...registerField("image")}
                       className="rounded-lg border px-4 py-3 outline-none focus:border-black"
                     />
 
                     <textarea
-                      name="description"
                       placeholder="Product description"
-                      value={form.description}
-                      onChange={handleChange}
+                      {...registerField("description")}
                       rows={4}
                       className="rounded-lg border px-4 py-3 outline-none focus:border-black md:col-span-2"
                     />

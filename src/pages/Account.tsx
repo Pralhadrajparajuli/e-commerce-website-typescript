@@ -195,8 +195,8 @@ const Account = ({ showOrders = false }: AccountProps) => {
   // Prevent account access when logged out
   if (!user) {
     return (
-      <section className="min-h-[80vh] bg-gray-50 px-6 py-12">
-        <div className="mx-auto max-w-3xl rounded-2xl bg-white p-8 text-center shadow-sm">
+      <section className="min-h-[80vh] bg-gray-50 px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mx-auto max-w-3xl rounded-2xl bg-white p-5 text-center shadow-sm sm:p-8">
           <h1 className="mb-3 text-2xl font-bold">
             Please log in
           </h1>
@@ -217,13 +217,13 @@ const Account = ({ showOrders = false }: AccountProps) => {
   }
 
   return (
-    <section className="min-h-[80vh] bg-gray-50 px-6 py-12">
+    <section className="min-h-[80vh] bg-gray-50 px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto max-w-3xl">
-        <h1 className="mb-8 text-3xl font-bold">
+        <h1 className="mb-6 text-2xl font-bold sm:mb-8 sm:text-3xl">
           My Account
         </h1>
 
-        {!showOrders && <div className="rounded-2xl bg-white p-8 shadow-sm">
+        {!showOrders && <div className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-xl font-semibold">
               Account Information
@@ -346,7 +346,7 @@ const Account = ({ showOrders = false }: AccountProps) => {
               </div>
 
               {/* Buttons */}
-              <div className="flex gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <button
                   onClick={handleSave}
                   className="rounded-lg bg-green-500 px-6 py-3 font-semibold text-white hover:bg-green-600"
@@ -403,8 +403,8 @@ const Account = ({ showOrders = false }: AccountProps) => {
         </div>}
 
         {/* ORDERS SECTION */}
-        {showOrders && <div className="mt-8 rounded-2xl bg-white p-8 shadow-sm">
-          <h2 className="mb-6 text-3xl font-bold">My Orders</h2>
+        {showOrders && <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm sm:mt-8 sm:p-8">
+          <h2 className="mb-6 text-2xl font-bold sm:text-3xl">My Orders</h2>
 
           {error && (
             <div className="mb-5 rounded-lg bg-red-100 px-4 py-3 text-red-700">
@@ -469,7 +469,7 @@ const Account = ({ showOrders = false }: AccountProps) => {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       {/* Status */}
                       <span
                         className={`rounded-full px-4 py-2 text-sm font-semibold ${
@@ -511,7 +511,7 @@ const Account = ({ showOrders = false }: AccountProps) => {
                     {order.items?.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center gap-4 border-b pb-3 last:border-b-0"
+                        className="flex items-start gap-3 border-b pb-3 last:border-b-0 sm:items-center sm:gap-4"
                       >
                         <div className="h-14 w-14 rounded-lg bg-gray-100 p-2">
                           <img

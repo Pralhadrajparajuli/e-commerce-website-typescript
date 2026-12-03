@@ -111,10 +111,10 @@ const CategoryProducts = () => {
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-12">
+    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
       {/* Title */}
       <div className="mb-10">
-        <h1 className="text-3xl font-bold capitalize text-gray-900">
+        <h1 className="text-2xl font-bold capitalize text-gray-900 sm:text-3xl">
           {category}
         </h1>
 
@@ -124,7 +124,7 @@ const CategoryProducts = () => {
       </div>
 
       {/* Products */}
-      <div className="grid grid-cols-3 gap-x-6 gap-y-10">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-3 lg:gap-x-6">
         {categoryProducts.map((product) => {
           // Check if product is on sale
           const isSale = saleProductIds.includes(
@@ -148,7 +148,7 @@ const CategoryProducts = () => {
               <div className="relative">
                 {/* Product Image */}
                 <Link to={`/product/${product.id}`}>
-                  <div className="h-80 overflow-hidden rounded-2xl bg-gray-100 p-6">
+                  <div className="h-56 overflow-hidden rounded-2xl bg-gray-100 p-4 sm:h-72 sm:p-6 lg:h-80">
                     <img
                       src={
                         product.thumbnail ||
@@ -187,7 +187,7 @@ const CategoryProducts = () => {
                 {/* Add to Cart */}
                 <button
                   onClick={() => handleAddToCart(product)}
-                  className="absolute bottom-4 left-1/2 flex -translate-x-1/2 translate-y-3 items-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 hover:bg-gray-800"
+                  className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-black px-3 py-2 text-xs font-semibold text-white shadow-lg transition-all duration-300 hover:bg-gray-800 sm:bottom-4 sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm lg:translate-y-3 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100"
                 >
                   <ShoppingCart size={17} />
                   Add to Cart

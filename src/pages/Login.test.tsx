@@ -1,34 +1,132 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Login from "./Login";
+import useAuthStore from "../store/authStore";
+import type { AuthResult } from "../types";
+
+const originalLogin = useAuthStore.getState().login;
+const originalRegister = useAuthStore.getState().register;
+
+const mockLogin = jest.fn<Promise<AuthResult>, [string, string]>();
+const mockRegister = jest.fn<
+  Promise<AuthResult>,
+  [string, string, string, string?]
+>();
+
+const renderLogin = () =>
+  render(
+    <MemoryRouter initialEntries={["/login"]}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/" element={<p>Home page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
 
 describe("Login registration validation", () => {
-  it("shows an error when the registration passwords do not match", () => {
-    render(
-      <MemoryRouter>
-        <Login />
-      </MemoryRouter>,
-    );
+  beforeEach(() => {
+    mockLogin.mockReset().mockResolvedValue({ success: true });
+    mockRegister.mockReset().mockResolvedValue({ success: true });
+    useAuthStore.setState({ login: mockLogin, register: mockRegister });
+  });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Register" })[0]);
-    fireEvent.change(screen.getByPlaceholderText("Enter your name"), {
-      target: { value: "Taylor" },
+  afterEach(() => {
+    useAuthStore.setState({
+      login: originalLogin,
+      register: originalRegister,
+      user: null,
+      token: null,
     });
-    fireEvent.change(screen.getByPlaceholderText("Enter your email"), {
-      target: { value: "taylor@example.com" },
-    });
-    fireEvent.change(
+  });
+
+  it("shows an error when the registration passwords do not match", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+
+    await user.click(screen.getAllByRole("button", { name: "Register" })[0]);
+    await user.type(screen.getByPlaceholderText("Enter your name"), "Taylor");
+    await user.type(
+      screen.getByPlaceholderText("Enter your email"),
+      "taylor@example.com",
+    );
+    await user.type(
       screen.getByPlaceholderText("Enter your delivery address"),
-      { target: { value: "123 Main Street" } },
+      "123 Main Street",
     );
-    fireEvent.change(screen.getByPlaceholderText("Create a password"), {
-      target: { value: "password123" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Confirm your password"), {
-      target: { value: "different123" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Create Account" }));
+    await user.type(
+      screen.getByPlaceholderText("Create a password"),
+      "password123",
+    );
+    await user.type(
+      screen.getByPlaceholderText("Confirm your password"),
+      "different123",
+    );
+    await user.click(screen.getByRole("button", { name: "Create Account" }));
 
-    expect(screen.getByText("Passwords do not match.")).toBeInTheDocument();
+    expect(await screen.findByText("Passwords do not match.")).toBeInTheDocument();
+  });
+
+  it("prevents login with an invalid email", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+
+    await user.type(screen.getByPlaceholderText("Enter your email"), "not-an-email");
+    await user.type(screen.getByPlaceholderText("Enter your password"), "password123");
+    await user.click(screen.getAllByRole("button", { name: "Sign In" })[1]);
+
+    expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(mockLogin).not.toHaveBeenCalled();
+  });
+
+  it("submits valid login details and navigates to the home page", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+
+    await user.type(
+      screen.getByPlaceholderText("Enter your email"),
+      "taylor@example.com",
+    );
+    await user.type(
+      screen.getByPlaceholderText("Enter your password"),
+      "password123",
+    );
+    await user.click(screen.getAllByRole("button", { name: "Sign In" })[1]);
+
+    expect(mockLogin).toHaveBeenCalledWith("taylor@example.com", "password123");
+    expect(await screen.findByText("Home page")).toBeInTheDocument();
+  });
+
+  it("submits valid registration details and navigates to the home page", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+
+    await user.click(screen.getAllByRole("button", { name: "Register" })[0]);
+    await user.type(screen.getByPlaceholderText("Enter your name"), "Taylor");
+    await user.type(
+      screen.getByPlaceholderText("Enter your email"),
+      "taylor@example.com",
+    );
+    await user.type(
+      screen.getByPlaceholderText("Enter your delivery address"),
+      "123 Main Street",
+    );
+    await user.type(
+      screen.getByPlaceholderText("Create a password"),
+      "password123",
+    );
+    await user.type(
+      screen.getByPlaceholderText("Confirm your password"),
+      "password123",
+    );
+    await user.click(screen.getByRole("button", { name: "Create Account" }));
+
+    expect(mockRegister).toHaveBeenCalledWith(
+      "Taylor",
+      "taylor@example.com",
+      "password123",
+      "123 Main Street",
+    );
+    expect(await screen.findByText("Home page")).toBeInTheDocument();
   });
 });

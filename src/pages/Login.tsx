@@ -1,77 +1,128 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 
 import useAuthStore from "../store/authStore";
 
+const authFormSchema = z
+  .object({
+    mode: z.enum(["login", "register"]),
+    name: z.string(),
+    email: z.string().trim().email("Enter a valid email address."),
+    password: z.string().min(1, "Password is required."),
+    confirmPassword: z.string(),
+    address: z.string(),
+  })
+  .superRefine((values, context) => {
+    if (values.mode !== "register") return;
+
+    if (!values.name.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["name"],
+        message: "Name is required.",
+      });
+    }
+
+    if (!values.address.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["address"],
+        message: "Address is required.",
+      });
+    }
+
+    if (values.password.length < 8) {
+      context.addIssue({
+        code: "custom",
+        path: ["password"],
+        message: "Password must be at least 8 characters.",
+      });
+    }
+
+    if (!values.confirmPassword) {
+      context.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Please confirm your password.",
+      });
+    } else if (values.password !== values.confirmPassword) {
+      context.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+  });
+
+type AuthFormValues = z.infer<typeof authFormSchema>;
+
 const Login = () => {
   const navigate = useNavigate();
-
-  // Zustand authentication
-  const login = useAuthStore((state) => state.login);
-  const register = useAuthStore((state) => state.register);
-
-  // Login or register mode
   const [mode, setMode] = useState<"login" | "register">("login");
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  // Zustand authentication
+  const loginUser = useAuthStore((state) => state.login);
+  const registerUser = useAuthStore((state) => state.register);
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [address, setAddress] = useState("");
+  const [serverError, setServerError] = useState("");
+  const {
+    register: registerField,
+    handleSubmit,
+    setValue,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm<AuthFormValues>({
+    resolver: zodResolver(authFormSchema),
+    defaultValues: {
+      mode: "login",
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      address: "",
+    },
+  });
 
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const changeMode = (nextMode: AuthFormValues["mode"]) => {
+    setMode(nextMode);
+    setValue("mode", nextMode);
+    setServerError("");
+    clearErrors();
+  };
 
-  // Handle login and registration
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    setError("");
-
-    // Check password confirmation
-    if (mode === "register" && password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
-    if (mode === "register" && password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
-    setLoading(true);
-
+  const handleValidSubmit = async (values: AuthFormValues) => {
+    setServerError("");
     try {
-      let result;
-
-      // Login
-      if (mode === "login") {
-        result = await login(email, password);
-      } else {
-        // Register
-        result = await register(name, email, password, address);
-      }
+      const result =
+        values.mode === "login"
+          ? await loginUser(values.email, values.password)
+          : await registerUser(
+              values.name.trim(),
+              values.email,
+              values.password,
+              values.address.trim(),
+            );
 
       if (result.success) {
         navigate("/");
       } else {
-        setError(result.message || "Authentication failed.");
+        setServerError(result.message || "Authentication failed.");
       }
     } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
+      setServerError("Something went wrong. Please try again.");
     }
   };
 
   return (
-    <section className="flex min-h-[80vh] items-center justify-center px-6 py-12">
-      <div className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm">
+    <section className="flex min-h-[80vh] items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+      <div className="w-full max-w-md rounded-2xl border bg-white p-5 shadow-sm sm:p-8">
         {/* TITLE */}
-        <h1 className="text-3xl font-bold text-gray-900">
+        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
           {mode === "login" ? "Welcome Back" : "Create Account"}
         </h1>
 
@@ -85,10 +136,7 @@ const Login = () => {
         <div className="mt-6 flex rounded-lg bg-gray-100 p-1">
           <button
             type="button"
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
+            onClick={() => changeMode("login")}
             className={`w-1/2 rounded-md py-2 font-medium transition ${
               mode === "login" ? "bg-white shadow" : "text-gray-500"
             }`}
@@ -98,10 +146,7 @@ const Login = () => {
 
           <button
             type="button"
-            onClick={() => {
-              setMode("register");
-              setError("");
-            }}
+            onClick={() => changeMode("register")}
             className={`w-1/2 rounded-md py-2 font-medium transition ${
               mode === "register" ? "bg-white shadow" : "text-gray-500"
             }`}
@@ -111,14 +156,19 @@ const Login = () => {
         </div>
 
         {/* ERROR */}
-        {error && (
+        {serverError && (
           <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-            {error}
+            {serverError}
           </p>
         )}
 
         {/* FORM */}
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+        <form
+          noValidate
+          onSubmit={handleSubmit(handleValidSubmit)}
+          className="mt-8 space-y-5"
+        >
+          <input type="hidden" {...registerField("mode")} />
           {/* NAME - ONLY FOR REGISTER */}
           {mode === "register" && (
             <div className="relative">
@@ -128,12 +178,15 @@ const Login = () => {
 
               <input
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                {...registerField("name")}
                 placeholder="Enter your name"
-                required
                 className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-black"
               />
+              {errors.name && (
+                <p role="alert" className="mt-1 text-sm text-red-600">
+                  {errors.name.message}
+                </p>
+              )}
             </div>
           )}
 
@@ -145,12 +198,15 @@ const Login = () => {
 
             <input
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              {...registerField("email")}
               placeholder="Enter your email"
-              required
               className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-black"
             />
+            {errors.email && (
+              <p role="alert" className="mt-1 text-sm text-red-600">
+                {errors.email.message}
+              </p>
+            )}
           </div>
 
           {mode === "register" && (
@@ -160,12 +216,15 @@ const Login = () => {
               </label>
               <input
                 type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                {...registerField("address")}
                 placeholder="Enter your delivery address"
-                required
                 className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-black"
               />
+              {errors.address && (
+                <p role="alert" className="mt-1 text-sm text-red-600">
+                  {errors.address.message}
+                </p>
+              )}
             </div>
           )}
 
@@ -178,12 +237,15 @@ const Login = () => {
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                {...registerField("password")}
                 placeholder={mode === "login" ? "Enter your password" : "Create a password"}
-                required
                 className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-black"
               />
+              {errors.password && (
+                <p role="alert" className="mt-1 text-sm text-red-600">
+                  {errors.password.message}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
@@ -205,12 +267,15 @@ const Login = () => {
               <div className="relative">
                 <input
                   type={showConfirmPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  {...registerField("confirmPassword")}
                   placeholder="Confirm your password"
-                  required
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-black"
                 />
+                {errors.confirmPassword && (
+                  <p role="alert" className="mt-1 text-sm text-red-600">
+                    {errors.confirmPassword.message}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((visible) => !visible)}
@@ -226,10 +291,10 @@ const Login = () => {
           {/* SUBMIT */}
           <button
             type="submit"
-            disabled={loading}
+            disabled={isSubmitting}
             className="w-full rounded-lg bg-black px-4 py-3 font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading
+            {isSubmitting
               ? "Please wait..."
               : mode === "login"
                 ? "Sign In"
@@ -244,10 +309,7 @@ const Login = () => {
               Don't have an account?{" "}
               <button
                 type="button"
-                onClick={() => {
-                  setMode("register");
-                  setError("");
-                }}
+                onClick={() => changeMode("register")}
                 className="font-semibold text-blue-600 hover:underline"
               >
                 Register
@@ -258,10 +320,7 @@ const Login = () => {
               Already have an account?{" "}
               <button
                 type="button"
-                onClick={() => {
-                  setMode("login");
-                  setError("");
-                }}
+                onClick={() => changeMode("login")}
                 className="font-semibold text-blue-600 hover:underline"
               >
                 Sign In

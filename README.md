@@ -1,7 +1,8 @@
 # E-commerce Store
 
 The React/Vite frontend and Express/Mongoose backend are written in TypeScript.
-The frontend uses Jest and React Testing Library for UI tests.
+The frontend uses React Hook Form with Zod for login, registration, and admin
+product form validation, and Jest with React Testing Library for UI tests.
 
 ## Frontend
 
