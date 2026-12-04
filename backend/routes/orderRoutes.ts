@@ -15,134 +15,18 @@ interface OrderItemInput extends Record<string, unknown> {
   quantity: unknown;
 }
 
-class HttpError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-
-const isUnknownArray = (value: unknown): value is unknown[] =>
-  Array.isArray(value);
 
 const isOrderItem = (value: unknown): value is OrderItemInput =>
   isRecord(value) && typeof value.id === "number";
 
-const normalizeCreatedAt = (value: unknown): Date => {
-  if (!value) return new Date();
-  if (value instanceof Date) return value;
-  if (typeof value === "string" || typeof value === "number") {
-    return new Date(value);
-  }
-  throw new HttpError("Invalid order date.", 400);
-};
-
-const getNextOrderId = async (): Promise<number> => {
-  const lastOrder = await Order.findOne().sort({ id: -1 }).select("id").lean();
-  return lastOrder ? lastOrder.id + 1 : 1;
-};
-
 const router = Router();
 
-const createOrder: RequestHandler<ParamsDictionary, unknown, Body> = async (
-  req,
-  res,
-  next,
-) => {
-  try {
-    const {
-      items,
-      subtotal,
-      deliveryCharge,
-      total,
-      paymentMethod,
-      paymentStatus,
-      orderStatus,
-      address,
-      transactionUuid,
-      createdAt,
-    } = req.body;
-    const user = req.user;
-
-    if (!user) {
-      res.status(401).json({ message: "Not authorized." });
-      return;
-    }
-
-    if (
-      !isUnknownArray(items) ||
-      items.length === 0 ||
-      typeof subtotal !== "number" ||
-      typeof deliveryCharge !== "number" ||
-      typeof total !== "number" ||
-      typeof paymentMethod !== "string" ||
-      !paymentMethod.trim()
-    ) {
-      res.status(400).json({ message: "Invalid order details." });
-      return;
-    }
-
-    for (const rawItem of items) {
-      if (!isOrderItem(rawItem)) {
-        throw new HttpError("Invalid order item.", 400);
-      }
-      const quantity = Number(rawItem.quantity);
-      if (!Number.isInteger(rawItem.id) || !Number.isInteger(quantity) || quantity < 1) {
-        throw new HttpError("Invalid order item.", 400);
-      }
-
-      const product = await Product.findOne({ id: rawItem.id });
-      if (!product) {
-        throw new HttpError(`Product ${rawItem.id} was not found.`, 404);
-      }
-
-      if (product.stock !== null && product.stock < quantity) {
-        throw new HttpError(`${product.title} does not have enough stock.`, 409);
-      }
-
-      await Product.updateOne(
-        { _id: product._id },
-        {
-          $inc: {
-            soldCount: quantity,
-            ...(product.stock !== null ? { stock: -quantity } : {}),
-          },
-        },
-      );
-    }
-
-    const order = await Order.create({
-      id: await getNextOrderId(),
-      userName: user.name,
-      userEmail: user.email,
-      items,
-      subtotal,
-      deliveryCharge,
-      total,
-      paymentMethod: paymentMethod.trim(),
-      paymentStatus: paymentStatus ? String(paymentStatus) : "Paid",
-      orderStatus: orderStatus ? String(orderStatus) : "Processing",
-      address: typeof address === "string" ? address : user.address,
-      transactionUuid: transactionUuid
-        ? String(transactionUuid)
-        : `TXN-${Date.now()}`,
-      createdAt: normalizeCreatedAt(createdAt),
-      hiddenFromUser: false,
-    });
-
-    res.status(201).json(order);
-  } catch (error: unknown) {
-    if (error instanceof HttpError) {
-      res.status(error.status).json({ message: error.message });
-      return;
-    }
-    next(error);
-  }
+const createOrder: RequestHandler = (_req, res) => {
+  res.status(405).json({
+    message: "Orders can only be created after payment is verified.",
+  });
 };
 
 const listOrders: RequestHandler = async (_req, res, next) => {

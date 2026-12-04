@@ -1,5 +1,6 @@
 import { X, Trash2 } from "lucide-react";
 import useWishlistStore from "../store/wishlistStore";
+import { formatNpr } from "../utils/currency";
 
 interface WishlistDrawerProps {
   isOpen: boolean;
@@ -71,7 +72,7 @@ const WishlistDrawer = ({ isOpen, onClose }: WishlistDrawerProps) => {
                       </h3>
 
                       <p className="mt-2 font-bold">
-                        ${item.price}
+                        {formatNpr(item.price)}
                       </p>
                     </div>
 

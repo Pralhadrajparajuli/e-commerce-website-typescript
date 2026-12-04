@@ -16,6 +16,7 @@ import useAuthStore from "../store/authStore";
 
 import { getProducts } from "../api/productApi";
 import type { Product } from "../types";
+import { formatNpr } from "../utils/currency";
 
 interface ProductsProps {
   saleOnly?: boolean;
@@ -254,16 +255,16 @@ const Products = ({ saleOnly = false }: ProductsProps) => {
                   {isSale ? (
                     <div className="flex items-center gap-2">
                       <span className="text-lg font-bold text-red-600">
-                        ${salePrice.toFixed(2)}
+                        {formatNpr(salePrice)}
                       </span>
 
                       <span className="text-sm text-gray-400 line-through">
-                        ${product.price}
+                        {formatNpr(product.price)}
                       </span>
                     </div>
                   ) : (
                     <p className="text-lg font-bold text-gray-900">
-                      ${product.price}
+                      {formatNpr(product.price)}
                     </p>
                   )}
                 </div>

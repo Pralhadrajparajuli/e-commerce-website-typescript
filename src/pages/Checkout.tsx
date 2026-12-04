@@ -3,22 +3,16 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import useCartStore from "../store/cartStore";
 import useAuthStore from "../store/authStore";
-import { saveOrder } from "../api/orderApi";
-import useToastStore from "../store/toastStore";
-import type { Order } from "../types";
+import { initiatePayment } from "../api/paymentApi";
+import { formatNpr } from "../utils/currency";
+import { redirectToPaymentProvider } from "../utils/paymentRedirect";
 
 const Checkout = () => {
   // Zustand cart store
   const cart = useCartStore((state) => state.cart);
 
-  const removeSelectedItems = useCartStore(
-    (state) => state.removeSelectedItems
-  );
-
   // Zustand authentication store
   const user = useAuthStore((state) => state.user);
-  const showToast = useToastStore((state) => state.showToast);
-
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -26,13 +20,11 @@ const Checkout = () => {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [processing, setProcessing] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
-  const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
 
   useEffect(() => {
     setShowPayment(false);
     setPaymentMethod("");
     setPaymentMessage("");
-    setCompletedOrder(null);
   }, [location.key]);
 
   // Only selected cart items
@@ -55,7 +47,7 @@ const Checkout = () => {
   const total = Number((cartTotal + deliveryCharge).toFixed(2));
 
   // No selected items
-  if (selectedItems.length === 0 && !completedOrder) {
+  if (selectedItems.length === 0) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-14 text-center sm:px-6 sm:py-20">
         <h1 className="mb-4 text-3xl font-bold">
@@ -100,82 +92,49 @@ const Checkout = () => {
     setProcessing(true);
     setPaymentMessage("");
 
-    // Simulate payment, then persist the order in MongoDB.
-    setTimeout(async () => {
-      try {
-        const transactionId = Date.now();
+    try {
+      const provider = paymentMethod === "eSewa" ? "esewa" : "khalti";
+      const payment = await initiatePayment(
+        provider,
+        selectedItems.map(({ id, quantity, selectedColor, selectedSize }) => ({
+          id,
+          quantity,
+          ...(selectedColor ? { selectedColor } : {}),
+          ...(selectedSize ? { selectedSize } : {}),
+        })),
+      );
 
-        // Create order after simulated successful payment
-        const newOrder = {
-          id: transactionId,
+      if (payment.provider === "esewa") {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = payment.formUrl;
 
-          userName: user.name || "Guest User",
-          userEmail: user.email || "No email",
+        for (const [name, value] of Object.entries(payment.fields)) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          input.value = value;
+          form.appendChild(input);
+        }
 
-          // Save only the selected products
-          items: selectedItems.map((item) => ({
-            ...item,
-          })),
-
-          subtotal: cartTotal,
-          deliveryCharge,
-          total,
-
-          paymentMethod,
-          paymentStatus: "Paid",
-          orderStatus: "Processing",
-
-          address: user.address || "",
-
-          transactionUuid: `TXN-${transactionId}`,
-
-          createdAt: new Date().toISOString(),
-        };
-
-        const savedOrder = await saveOrder(newOrder);
-
-        // Remove only the selected items from Zustand cart
-        removeSelectedItems();
-        setCompletedOrder(savedOrder);
-        setShowPayment(false);
-        showToast("Order placed successfully!", "success");
-
-        setPaymentMessage(
-          `Payment successful using ${paymentMethod}!`
-        );
-      } catch (error) {
-        console.error("Error saving order:", error);
-
-        setPaymentMessage(
-          "Payment could not be completed. Please try again."
-        );
-      } finally {
-        setProcessing(false);
+        document.body.appendChild(form);
+        form.submit();
+      } else {
+        redirectToPaymentProvider(payment.paymentUrl);
       }
-    }, 1500);
+    } catch (error) {
+      setPaymentMessage(
+        error instanceof Error
+          ? error.message
+          : "Payment could not be started. Please try again.",
+      );
+      setProcessing(false);
+    }
   };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="mb-6 text-2xl font-bold sm:mb-8 sm:text-3xl">Checkout</h1>
-
-      {completedOrder && (
-        <div className="mb-8 rounded-2xl border border-green-200 bg-green-50 p-6">
-          <h2 className="text-xl font-bold text-green-700">
-            Order placed successfully
-          </h2>
-          <p className="mt-1 text-green-700">
-            Order #{completedOrder.id} has been saved.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate("/products")}
-            className="mt-4 rounded-lg bg-black px-4 py-2 font-semibold text-white hover:bg-gray-800"
-          >
-            Continue Shopping
-          </button>
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* LEFT SIDE */}
@@ -244,7 +203,7 @@ const Checkout = () => {
             </h2>
 
             <div className="space-y-5">
-              {(completedOrder?.items || selectedItems).map((item, index) => (
+              {selectedItems.map((item, index) => (
                 <div
                   key={`${item.id}-${item.selectedSize || ""}-${item.selectedColor || ""}-${index}`}
                   className="flex gap-4 border-b pb-5 last:border-b-0 last:pb-0"
@@ -284,16 +243,13 @@ const Checkout = () => {
                       )}
 
                       <p className="mt-2 font-semibold">
-                        ${item.price} × {item.quantity}
+                        {formatNpr(item.price)} × {item.quantity}
                       </p>
                     </div>
 
                     <div>
                       <p className="font-bold">
-                        $
-                        {(
-                          item.price * item.quantity
-                        ).toFixed(2)}
+                        {formatNpr(item.price * item.quantity)}
                       </p>
                     </div>
                   </div>
@@ -317,7 +273,7 @@ const Checkout = () => {
               </span>
 
               <span className="font-semibold">
-              ${(completedOrder?.subtotal ?? cartTotal).toFixed(2)}
+              {formatNpr(cartTotal)}
               </span>
             </div>
 
@@ -328,9 +284,9 @@ const Checkout = () => {
               </span>
 
               <span className="font-semibold">
-                {(completedOrder?.deliveryCharge ?? deliveryCharge) === 0
+                {deliveryCharge === 0
                   ? "FREE"
-                  : `$${(completedOrder?.deliveryCharge ?? deliveryCharge).toFixed(2)}`}
+                  : formatNpr(deliveryCharge)}
               </span>
             </div>
 
@@ -341,12 +297,12 @@ const Checkout = () => {
               <span>Total</span>
 
               <span>
-                ${(completedOrder?.total ?? total).toFixed(2)}
+                {formatNpr(total)}
               </span>
             </div>
 
             {/* Proceed to Payment */}
-            {!completedOrder && !showPayment && (
+            {!showPayment && (
               <>
                 <button
                   onClick={() => {
@@ -389,7 +345,7 @@ const Checkout = () => {
             )}
 
             {/* Payment Options */}
-            {!completedOrder && showPayment && (
+            {showPayment && (
               <div className="mt-4">
                 <h3 className="mb-4 font-bold">
                   Select Payment Method
@@ -458,7 +414,7 @@ const Checkout = () => {
                 >
                   {processing
                     ? "Processing Payment..."
-                    : `Pay $${total.toFixed(2)}`}
+                    : `Pay ${formatNpr(total)}`}
                 </button>
 
                 {/* Back Button */}

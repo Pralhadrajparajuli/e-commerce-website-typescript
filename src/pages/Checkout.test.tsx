@@ -1,14 +1,18 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Checkout from "./Checkout";
 import useAuthStore from "../store/authStore";
 import useCartStore from "../store/cartStore";
-import { saveOrder } from "../api/orderApi";
-import type { CartItem, Order, User } from "../types";
+import { initiatePayment } from "../api/paymentApi";
+import { redirectToPaymentProvider } from "../utils/paymentRedirect";
+import type { CartItem, User } from "../types";
 
-jest.mock("../api/orderApi", () => ({
-  saveOrder: jest.fn(),
+jest.mock("../api/paymentApi", () => ({
+  initiatePayment: jest.fn(),
+}));
+jest.mock("../utils/paymentRedirect", () => ({
+  redirectToPaymentProvider: jest.fn(),
 }));
 
 const cartItem: CartItem = {
@@ -27,20 +31,6 @@ const checkoutUser: User = {
   address: "123 Main Street",
 };
 
-const savedOrder: Order = {
-  id: 900,
-  userName: checkoutUser.name,
-  userEmail: checkoutUser.email,
-  items: [cartItem],
-  subtotal: 24.99,
-  deliveryCharge: 10,
-  total: 34.99,
-  paymentMethod: "eSewa",
-  paymentStatus: "Paid",
-  orderStatus: "Processing",
-  address: checkoutUser.address || "",
-};
-
 const renderCheckout = () =>
   render(
     <MemoryRouter initialEntries={["/checkout"]}>
@@ -56,12 +46,12 @@ describe("Checkout", () => {
     localStorage.removeItem("token");
     useCartStore.setState({ cart: [] });
     useAuthStore.setState({ user: null, token: null });
-    jest.mocked(saveOrder).mockReset();
+    jest.mocked(initiatePayment).mockReset();
+    jest.mocked(redirectToPaymentProvider).mockReset();
   });
 
   afterEach(() => {
     cleanup();
-    jest.useRealTimers();
     useCartStore.setState({ cart: [] });
     useAuthStore.setState({ user: null, token: null });
   });
@@ -72,7 +62,7 @@ describe("Checkout", () => {
     expect(
       screen.getByRole("heading", { name: "No Products Selected" }),
     ).toBeInTheDocument();
-    expect(saveOrder).not.toHaveBeenCalled();
+    expect(initiatePayment).not.toHaveBeenCalled();
   });
 
   it("sends unauthenticated customers to login", async () => {
@@ -85,47 +75,67 @@ describe("Checkout", () => {
     expect(await screen.findByText("Login page")).toBeInTheDocument();
   });
 
-  it.each(["eSewa", "Khalti"])(
-    "places an order after a signed-in customer selects %s",
-    async (paymentMethod) => {
-      jest.useFakeTimers();
-      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-      useCartStore.setState({ cart: [cartItem] });
-      useAuthStore.setState({ user: checkoutUser });
-      jest.mocked(saveOrder).mockResolvedValue({
-        ...savedOrder,
-        paymentMethod,
-      });
-      renderCheckout();
+  it("starts eSewa and submits its signed payment form", async () => {
+    const user = userEvent.setup();
+    const submit = jest
+      .spyOn(HTMLFormElement.prototype, "submit")
+      .mockImplementation(() => {});
+    useCartStore.setState({ cart: [cartItem] });
+    useAuthStore.setState({ user: checkoutUser });
+    jest.mocked(initiatePayment).mockResolvedValue({
+      provider: "esewa",
+      formUrl: "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
+      fields: {
+        transaction_uuid: "payment-reference",
+        signature: "signed-value",
+      },
+    });
 
-      await user.click(screen.getByRole("button", { name: "Proceed to Payment" }));
-      await user.click(
-        screen.getByRole("button", {
-          name: new RegExp(`Pay using ${paymentMethod} wallet`),
-        }),
-      );
-      await user.click(screen.getByRole("button", { name: "Pay $34.99" }));
+    renderCheckout();
+    await user.click(screen.getByRole("button", { name: "Proceed to Payment" }));
+    await user.click(
+      screen.getByRole("button", { name: /Pay using eSewa wallet/ }),
+    );
+    await user.click(screen.getByRole("button", { name: /Pay NPR/ }));
 
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(1500);
-      });
+    expect(initiatePayment).toHaveBeenCalledWith("esewa", [
+      { id: cartItem.id, quantity: cartItem.quantity },
+    ]);
+    expect(submit).toHaveBeenCalled();
+    expect(
+      document.querySelector(
+        'form[action="https://rc-epay.esewa.com.np/api/epay/main/v2/form"] input[name="signature"]',
+      ),
+    ).toHaveValue("signed-value");
+    expect(useCartStore.getState().cart).toEqual([cartItem]);
 
-      expect(saveOrder).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userName: checkoutUser.name,
-          userEmail: checkoutUser.email,
-          items: [cartItem],
-          subtotal: 24.99,
-          deliveryCharge: 10,
-          total: 34.99,
-          paymentMethod,
-          address: checkoutUser.address,
-        }),
-      );
-      expect(
-        screen.getByRole("heading", { name: "Order placed successfully" }),
-      ).toBeInTheDocument();
-      expect(useCartStore.getState().cart).toEqual([]);
-    },
-  );
+    document.querySelector("form")?.remove();
+    submit.mockRestore();
+  });
+
+  it("starts Khalti without creating an order on the client", async () => {
+    const user = userEvent.setup();
+    useCartStore.setState({ cart: [cartItem] });
+    useAuthStore.setState({ user: checkoutUser });
+    jest.mocked(initiatePayment).mockResolvedValue({
+      provider: "khalti",
+      reference: "payment-reference",
+      paymentUrl: "https://dev.khalti.com/payment",
+    });
+
+    renderCheckout();
+    await user.click(screen.getByRole("button", { name: "Proceed to Payment" }));
+    await user.click(
+      screen.getByRole("button", { name: /Pay using Khalti wallet/ }),
+    );
+    await user.click(screen.getByRole("button", { name: /Pay NPR/ }));
+
+    expect(initiatePayment).toHaveBeenCalledWith("khalti", [
+      { id: cartItem.id, quantity: cartItem.quantity },
+    ]);
+    expect(redirectToPaymentProvider).toHaveBeenCalledWith(
+      "https://dev.khalti.com/payment",
+    );
+    expect(useCartStore.getState().cart).toEqual([cartItem]);
+  });
 });

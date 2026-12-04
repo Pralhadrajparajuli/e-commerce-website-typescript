@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import useCartStore from "../store/cartStore";
 import useToastStore from "../store/toastStore";
 import type { CartItem } from "../types";
+import { formatNpr } from "../utils/currency";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -140,7 +141,7 @@ const CartDrawer = ({ isOpen, onClose }: CartDrawerProps) => {
                       {item.title}
                     </h3>
 
-                    <p className="mt-1 font-bold">${item.price}</p>
+                    <p className="mt-1 font-bold">{formatNpr(item.price)}</p>
 
                     {(item.selectedSize || item.selectedColor) && (
                       <div className="mt-1 space-y-0.5 text-xs text-gray-500">
@@ -207,7 +208,7 @@ const CartDrawer = ({ isOpen, onClose }: CartDrawerProps) => {
             <div className="mb-2 flex justify-between text-lg font-bold">
               <span>Selected Total</span>
 
-              <span>${selectedTotal.toFixed(2)}</span>
+              <span>{formatNpr(selectedTotal)}</span>
             </div>
 
             <p className="mb-5 text-sm text-gray-500">

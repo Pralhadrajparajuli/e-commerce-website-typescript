@@ -64,7 +64,7 @@ describe("Admin product form validation", () => {
 
     await openProducts(user);
     await user.click(screen.getAllByRole("button", { name: "Add Product" })[0]);
-    await user.type(screen.getByPlaceholderText("Price"), "0");
+    await user.type(screen.getByPlaceholderText("Price (NPR)"), "0");
     await user.type(
       screen.getByPlaceholderText("Enter available quantity"),
       "1.5",
@@ -90,7 +90,7 @@ describe("Admin product form validation", () => {
     await openProducts(user);
     await user.click(screen.getAllByRole("button", { name: "Add Product" })[0]);
     await user.type(screen.getByPlaceholderText("Product title"), "New Phone");
-    await user.type(screen.getByPlaceholderText("Price"), "49.99");
+    await user.type(screen.getByPlaceholderText("Price (NPR)"), "49.99");
     await user.type(
       screen.getByPlaceholderText("Enter available quantity"),
       "4",
@@ -117,7 +117,7 @@ describe("Admin product form validation", () => {
     await user.click(await screen.findByRole("button", { name: "Edit product" }));
 
     expect(screen.getByRole("heading", { name: "Edit Product" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Price")).toHaveValue(50);
+    expect(screen.getByPlaceholderText("Price (NPR)")).toHaveValue(50);
 
     const titleInput = screen.getByPlaceholderText("Product title");
     await user.clear(titleInput);

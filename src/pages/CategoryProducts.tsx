@@ -9,6 +9,7 @@ import useAuthStore from "../store/authStore";
 
 import { getProducts } from "../api/productApi";
 import type { Product } from "../types";
+import { formatNpr } from "../utils/currency";
 
 const CategoryProducts = () => {
   const { category } = useParams();
@@ -204,16 +205,16 @@ const CategoryProducts = () => {
                 {isSale ? (
                   <div className="mt-2 flex items-center gap-2">
                     <p className="text-lg font-bold text-red-500">
-                      ${salePrice}
+                      {formatNpr(salePrice)}
                     </p>
 
                     <p className="text-sm text-gray-400 line-through">
-                      ${originalPrice}
+                      {formatNpr(originalPrice)}
                     </p>
                   </div>
                 ) : (
                   <p className="mt-2 text-lg font-bold text-gray-900">
-                    ${originalPrice}
+                    {formatNpr(originalPrice)}
                   </p>
                 )}
               </Link>

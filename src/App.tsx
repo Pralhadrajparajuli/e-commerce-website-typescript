@@ -1,9 +1,8 @@
 import { useEffect } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import Header from "./components/Header";
 import Footer from "./components/Footer";
-import Payment from "./components/Payment";
 
 import Home from "./pages/Home";
 import Products from "./pages/Products";
@@ -12,6 +11,7 @@ import CategoryProducts from "./pages/CategoryProducts";
 import Login from "./pages/Login";
 import Account, { AccountOrders } from "./pages/Account";
 import Checkout from "./pages/Checkout";
+import PaymentReturn from "./pages/PaymentReturn";
 import Admin from "./pages/Admin";
 import Toast from "./components/Toast";
 
@@ -21,6 +21,7 @@ import useWishlistStore from "./store/wishlistStore";
 
 const App = () => {
   const token = useAuthStore((state) => state.token);
+  const location = useLocation();
   const hydrateCart = useCartStore((state) => state.hydrate);
   const hydrateWishlist = useWishlistStore((state) => state.hydrate);
 
@@ -31,8 +32,10 @@ const App = () => {
       return;
     }
 
+    if (location.pathname === "/payment/return") return;
+
     Promise.all([hydrateCart(), hydrateWishlist()]);
-  }, [token, hydrateCart, hydrateWishlist]);
+  }, [token, hydrateCart, hydrateWishlist, location.pathname]);
 
   return (
     <>
@@ -52,8 +55,9 @@ const App = () => {
         <Route path="/account/orders/completed" element={<AccountOrders />} />
         <Route path="/account/orders/history" element={<AccountOrders />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/admin" element={<Admin />} />
-        <Route path="/payment" element={<Payment />} />
+        <Route path="/payment" element={<Navigate to="/checkout" replace />} />
       </Routes>
 
       <Footer />

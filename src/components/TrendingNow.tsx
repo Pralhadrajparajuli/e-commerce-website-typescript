@@ -6,6 +6,7 @@ import useWishlistStore from "../store/wishlistStore";
 import useToastStore from "../store/toastStore";
 import useAuthStore from "../store/authStore";
 import type { Product } from "../types";
+import { formatNpr } from "../utils/currency";
 
 interface TrendingNowProps {
   products: Product[];
@@ -150,7 +151,7 @@ const TrendingNow = ({ products }: TrendingNowProps) => {
 
               {/* Price */}
               <p className="mt-2 text-lg font-bold text-gray-900">
-                ${product.price}
+                {formatNpr(product.price)}
               </p>
             </Link>
           </div>

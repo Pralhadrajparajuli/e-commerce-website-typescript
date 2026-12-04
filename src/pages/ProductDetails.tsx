@@ -11,6 +11,7 @@ import useAuthStore from "../store/authStore";
 
 import { getProductById } from "../api/productApi";
 import type { CartItem } from "../types";
+import { formatNpr } from "../utils/currency";
 
 const ProductDetails = () => {
   const { id } = useParams();
@@ -229,16 +230,16 @@ const ProductDetails = () => {
             {isSale ? (
               <div className="flex items-center gap-3">
                 <span className="text-3xl font-bold text-red-600">
-                  ${salePrice.toFixed(2)}
+                  {formatNpr(salePrice)}
                 </span>
 
                 <span className="text-lg text-gray-400 line-through">
-                  ${product.price}
+                  {formatNpr(product.price)}
                 </span>
               </div>
             ) : (
               <span className="text-3xl font-bold text-gray-900">
-                ${product.price}
+                {formatNpr(product.price)}
               </span>
             )}
           </div>

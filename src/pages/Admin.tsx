@@ -25,6 +25,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Order, Product, ProductInput, User } from "../types";
+import { formatNpr } from "../utils/currency";
 
 const productFormSchema = z.object({
   title: z.string().trim().min(1, "Please fill in title, price and category."),
@@ -526,7 +527,7 @@ const Admin = () => {
 
                     <input
                       type="number"
-                      placeholder="Price"
+                      placeholder="Price (NPR)"
                       min="0.01"
                       step="0.01"
                       {...registerField("price")}
@@ -648,7 +649,7 @@ const Admin = () => {
                           </td>
 
                           <td className="px-4 py-4 font-semibold">
-                            ${product.price}
+                            {formatNpr(product.price)}
                           </td>
 
                           <td className="px-4 py-4 text-sm">
@@ -832,7 +833,7 @@ const Admin = () => {
                           <p className="font-semibold">Total</p>
 
                           <p className="text-gray-600">
-                            ${Number(order.total || 0).toFixed(2)}
+                            {formatNpr(Number(order.total || 0))}
                           </p>
                         </div>
                       </div>
@@ -873,10 +874,9 @@ const Admin = () => {
                               </div>
 
                               <p className="font-semibold">
-                                $
-                                {(
-                                  Number(item.price) * Number(item.quantity)
-                                ).toFixed(2)}
+                                {formatNpr(
+                                  Number(item.price) * Number(item.quantity),
+                                )}
                               </p>
                             </div>
                           ))}
@@ -885,12 +885,11 @@ const Admin = () => {
 
                       <div className="mt-5 border-t pt-5 text-sm text-gray-600">
                         <p>
-                          Subtotal: ${Number(order.subtotal || 0).toFixed(2)}
+                          Subtotal: {formatNpr(Number(order.subtotal || 0))}
                         </p>
 
                         <p>
-                          Delivery: $
-                          {Number(order.deliveryCharge || 0).toFixed(2)}
+                          Delivery: {formatNpr(Number(order.deliveryCharge || 0))}
                         </p>
 
                         {order.transactionUuid && (

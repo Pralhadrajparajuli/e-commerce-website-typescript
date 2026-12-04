@@ -5,6 +5,7 @@ import { Eye, EyeOff, Trash2 } from "lucide-react";
 import useAuthStore from "../store/authStore";
 import { cancelMyOrder, deleteMyOrder, getMyOrders } from "../api/orderApi";
 import type { Order } from "../types";
+import { formatNpr } from "../utils/currency";
 
 interface AccountProps {
   showOrders?: boolean;
@@ -542,11 +543,9 @@ const Account = ({ showOrders = false }: AccountProps) => {
                         </div>
 
                         <p className="font-semibold">
-                          $
-                          {(
-                            Number(item.price) *
-                            Number(item.quantity)
-                          ).toFixed(2)}
+                          {formatNpr(
+                            Number(item.price) * Number(item.quantity),
+                          )}
                         </p>
                       </div>
                     ))}
@@ -571,10 +570,7 @@ const Account = ({ showOrders = false }: AccountProps) => {
                       </span>
 
                       <span>
-                        $
-                        {Number(
-                          order.deliveryCharge || 0
-                        ).toFixed(2)}
+                        {formatNpr(Number(order.deliveryCharge || 0))}
                       </span>
                     </div>
 
@@ -582,8 +578,7 @@ const Account = ({ showOrders = false }: AccountProps) => {
                       <span>Total</span>
 
                       <span>
-                        $
-                        {Number(order.total || 0).toFixed(2)}
+                        {formatNpr(Number(order.total || 0))}
                       </span>
                     </div>
                   </div>

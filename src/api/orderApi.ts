@@ -1,4 +1,4 @@
-import type { Order, OrderInput } from "../types";
+import type { Order } from "../types";
 
 const API_URL = "http://localhost:5001/api/orders";
 
@@ -35,8 +35,6 @@ const request = async <T>(
 
 export const getOrders = () => request<Order[]>();
 export const getMyOrders = () => request<Order[]>("/mine");
-export const saveOrder = (order: OrderInput) =>
-  request<Order>("", { method: "POST", body: JSON.stringify(order) });
 export const updateOrderStatus = (id: string | number, orderStatus: string) =>
   request<Order>(`/${id}/status`, {
     method: "PUT",
