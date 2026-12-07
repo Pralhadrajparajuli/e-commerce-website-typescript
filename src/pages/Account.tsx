@@ -1,11 +1,39 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Trash2 } from "lucide-react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 
 import useAuthStore from "../store/authStore";
 import { cancelMyOrder, deleteMyOrder, getMyOrders } from "../api/orderApi";
 import type { Order } from "../types";
 import { formatNpr } from "../utils/currency";
+
+const profileFormSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name is required."),
+    address: z.string().trim().min(1, "Address is required."),
+    password: z.string(),
+    confirmPassword: z.string(),
+  })
+  .superRefine(({ password, confirmPassword }, context) => {
+    if (password && password.length < 8) {
+      context.addIssue({
+        code: "custom",
+        path: ["password"],
+        message: "Password must be at least 8 characters.",
+      });
+    } else if (password && password !== confirmPassword) {
+      context.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+  });
+
+type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 interface AccountProps {
   showOrders?: boolean;
@@ -14,24 +42,31 @@ interface AccountProps {
 const Account = ({ showOrders = false }: AccountProps) => {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const updateProfile = useAuthStore(
-    (state) => state.updateProfile
-  );
+  const updateProfile = useAuthStore((state) => state.updateProfile);
 
   const navigate = useNavigate();
   const location = useLocation();
 
   const [isEditing, setIsEditing] = useState(false);
-
-  const [name, setName] = useState(user?.name || "");
-  const [address, setAddress] = useState(user?.address || "");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const {
+    register: registerField,
+    handleSubmit,
+    reset,
+    formState: { errors: profileErrors, isSubmitting },
+  } = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      name: user?.name || "",
+      address: user?.address || "",
+      password: "",
+      confirmPassword: "",
+    },
+  });
 
   // Orders
   const [orders, setOrders] = useState<Order[]>([]);
@@ -51,11 +86,15 @@ const Account = ({ showOrders = false }: AccountProps) => {
     );
   });
 
-  // Update form when user information changes
+  // Keep the edit form in sync with the authenticated profile.
   useEffect(() => {
-    setName(user?.name || "");
-    setAddress(user?.address || "");
-  }, [user]);
+    reset({
+      name: user?.name || "",
+      address: user?.address || "",
+      password: "",
+      confirmPassword: "",
+    });
+  }, [reset, user]);
 
   // Load orders belonging to the logged-in user from MongoDB.
   const loadOrders = async () => {
@@ -124,10 +163,12 @@ const Account = ({ showOrders = false }: AccountProps) => {
 
   // Edit profile
   const handleEdit = () => {
-    setName(user?.name || "");
-    setAddress(user?.address || "");
-    setPassword("");
-    setConfirmPassword("");
+    reset({
+      name: user?.name || "",
+      address: user?.address || "",
+      password: "",
+      confirmPassword: "",
+    });
     setMessage("");
     setError("");
     setIsEditing(true);
@@ -135,45 +176,42 @@ const Account = ({ showOrders = false }: AccountProps) => {
 
   // Cancel editing
   const handleCancel = () => {
-    setName(user?.name || "");
-    setAddress(user?.address || "");
-    setPassword("");
-    setConfirmPassword("");
+    reset({
+      name: user?.name || "",
+      address: user?.address || "",
+      password: "",
+      confirmPassword: "",
+    });
     setError("");
     setMessage("");
     setIsEditing(false);
   };
 
   // Save profile changes
-  const handleSave = async () => {
+  const handleValidSubmit = async (values: ProfileFormValues) => {
     setError("");
     setMessage("");
-
-    if (!name.trim()) {
-      setError("Name is required.");
-      return;
-    }
-
-    if (password && password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
-    if (password && password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
 
     if (!user?.email) {
       setError("User information not found.");
       return;
     }
 
+    const hasChanges =
+      values.name !== user.name.trim() ||
+      values.address !== (user.address || "").trim() ||
+      Boolean(values.password);
+
+    if (!hasChanges) {
+      setError("Make at least one change before saving.");
+      return;
+    }
+
     // Update profile through Zustand
     const result = await updateProfile({
-      name: name.trim(),
-      address,
-      ...(password ? { password } : {}),
+      name: values.name,
+      address: values.address,
+      ...(values.password ? { password: values.password } : {}),
     });
 
     if (!result?.success) {
@@ -181,8 +219,12 @@ const Account = ({ showOrders = false }: AccountProps) => {
       return;
     }
 
-    setPassword("");
-    setConfirmPassword("");
+    reset({
+      name: values.name,
+      address: values.address,
+      password: "",
+      confirmPassword: "",
+    });
     setMessage("Profile updated successfully.");
     setIsEditing(false);
   };
@@ -253,28 +295,38 @@ const Account = ({ showOrders = false }: AccountProps) => {
           )}
 
           {isEditing ? (
-            <div>
+            <form
+              noValidate
+              onSubmit={handleSubmit(handleValidSubmit)}
+            >
               {/* Name */}
               <div className="mb-5">
-                <label className="mb-2 block text-sm font-medium">
+                <label htmlFor="profile-name" className="mb-2 block text-sm font-medium">
                   Name
                 </label>
 
                 <input
+                  id="profile-name"
                   type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  {...registerField("name")}
+                  aria-invalid={Boolean(profileErrors.name)}
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
+                {profileErrors.name && (
+                  <p role="alert" className="mt-1 text-sm text-red-600">
+                    {profileErrors.name.message}
+                  </p>
+                )}
               </div>
 
               {/* Email */}
               <div className="mb-5">
-                <label className="mb-2 block text-sm font-medium">
+                <label htmlFor="profile-email" className="mb-2 block text-sm font-medium">
                   Email
                 </label>
 
                 <input
+                  id="profile-email"
                   type="email"
                   value={user.email || ""}
                   disabled
@@ -284,54 +336,69 @@ const Account = ({ showOrders = false }: AccountProps) => {
 
               {/* Address */}
               <div className="mb-5">
-                <label className="mb-2 block text-sm font-medium">
+                <label htmlFor="profile-address" className="mb-2 block text-sm font-medium">
                   Address
                 </label>
 
                 <input
+                  id="profile-address"
                   type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  {...registerField("address")}
+                  aria-invalid={Boolean(profileErrors.address)}
                   placeholder="Enter your delivery address"
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
+                {profileErrors.address && (
+                  <p role="alert" className="mt-1 text-sm text-red-600">
+                    {profileErrors.address.message}
+                  </p>
+                )}
               </div>
 
               {/* New Password */}
               <div className="mb-5">
-                <label className="mb-2 block text-sm font-medium">
+                <label htmlFor="profile-password" className="mb-2 block text-sm font-medium">
                   New Password
                 </label>
 
                 <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-blue-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
+                  <input
+                    id="profile-password"
+                    type={showPassword ? "text" : "password"}
+                    {...registerField("password")}
+                    aria-invalid={Boolean(profileErrors.password)}
+                    autoComplete="new-password"
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
                 </div>
+                {profileErrors.password && (
+                  <p role="alert" className="mt-1 text-sm text-red-600">
+                    {profileErrors.password.message}
+                  </p>
+                )}
               </div>
 
               {/* Confirm Password */}
               <div className="mb-8">
-                <label className="mb-2 block text-sm font-medium">
+                <label htmlFor="profile-confirm-password" className="mb-2 block text-sm font-medium">
                   Confirm New Password
                 </label>
 
                 <div className="relative">
                   <input
+                    id="profile-confirm-password"
                     type={showConfirmPassword ? "text" : "password"}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    {...registerField("confirmPassword")}
+                    aria-invalid={Boolean(profileErrors.confirmPassword)}
+                    autoComplete="new-password"
                     className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 outline-none focus:border-blue-500"
                     placeholder="Confirm new password"
                   />
@@ -344,25 +411,32 @@ const Account = ({ showOrders = false }: AccountProps) => {
                     {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                {profileErrors.confirmPassword && (
+                  <p role="alert" className="mt-1 text-sm text-red-600">
+                    {profileErrors.confirmPassword.message}
+                  </p>
+                )}
               </div>
 
               {/* Buttons */}
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button
-                  onClick={handleSave}
+                  type="submit"
+                  disabled={isSubmitting}
                   className="rounded-lg bg-green-500 px-6 py-3 font-semibold text-white hover:bg-green-600"
                 >
-                  Save Changes
+                  {isSubmitting ? "Saving..." : "Save Changes"}
                 </button>
 
                 <button
+                  type="button"
                   onClick={handleCancel}
                   className="rounded-lg bg-gray-200 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-300"
                 >
                   Cancel
                 </button>
               </div>
-            </div>
+            </form>
           ) : (
             <div>
               {/* Name */}

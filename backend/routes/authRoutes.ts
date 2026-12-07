@@ -7,6 +7,41 @@ import protect from "../middleware/authMiddleware";
 
 type Body = Record<string, unknown>;
 
+interface RegisterBody {
+  name: string;
+  email: string;
+  password: string;
+  address: string;
+}
+
+interface LoginBody {
+  email: string;
+  password: string;
+}
+
+interface UpdateProfileBody {
+  name: string;
+  address: string;
+  password?: string;
+}
+
+const isRegisterBody = (body: Body): body is Body & RegisterBody =>
+  typeof body.name === "string" &&
+  typeof body.email === "string" &&
+  typeof body.password === "string" &&
+  typeof body.address === "string";
+
+const isLoginBody = (body: Body): body is Body & LoginBody =>
+  typeof body.email === "string" &&
+  typeof body.password === "string";
+
+const isUpdateProfileBody = (
+  body: Body,
+): body is Body & UpdateProfileBody =>
+  typeof body.name === "string" &&
+  typeof body.address === "string" &&
+  (body.password === undefined || typeof body.password === "string");
+
 const router = Router();
 
 const generateToken = (userId: string): string =>
@@ -20,18 +55,16 @@ const getNextUserId = async (): Promise<number> => {
 
 const register: RequestHandler<ParamsDictionary, unknown, Body> = async (req, res) => {
   try {
+    if (!isRegisterBody(req.body)) {
+      res.status(400).json({
+        message: "Name, email, password and address are required.",
+      });
+      return;
+    }
+
     const { name, email, password, address } = req.body;
 
-    if (
-      typeof name !== "string" ||
-      !name ||
-      typeof email !== "string" ||
-      !email ||
-      typeof password !== "string" ||
-      !password ||
-      typeof address !== "string" ||
-      !address.trim()
-    ) {
+    if (!name.trim() || !email.trim() || !password || !address.trim()) {
       res.status(400).json({
         message: "Name, email, password and address are required.",
       });
@@ -82,14 +115,14 @@ const register: RequestHandler<ParamsDictionary, unknown, Body> = async (req, re
 
 const login: RequestHandler<ParamsDictionary, unknown, Body> = async (req, res) => {
   try {
+    if (!isLoginBody(req.body)) {
+      res.status(400).json({ message: "Email and password are required." });
+      return;
+    }
+
     const { email, password } = req.body;
 
-    if (
-      typeof email !== "string" ||
-      !email ||
-      typeof password !== "string" ||
-      !password
-    ) {
+    if (!email || !password) {
       res.status(400).json({ message: "Email and password are required." });
       return;
     }
@@ -147,7 +180,6 @@ router.get("/me", protect, (req, res) => {
 
 const updateProfile: RequestHandler<ParamsDictionary, unknown, Body> = async (req, res) => {
   try {
-    const { name, address, password } = req.body;
     const currentUser = req.user;
 
     if (!currentUser) {
@@ -155,19 +187,31 @@ const updateProfile: RequestHandler<ParamsDictionary, unknown, Body> = async (re
       return;
     }
 
-    if (typeof name !== "string" || !name.trim()) {
+    const body = req.body;
+
+    if (typeof body.name !== "string" || !body.name.trim()) {
       res.status(400).json({ message: "Name is required." });
       return;
     }
 
-    const updates: { name: string; address: string; password?: string } = {
+    if (typeof body.address !== "string" || !body.address.trim()) {
+      res.status(400).json({ message: "Address is required." });
+      return;
+    }
+
+    if (!isUpdateProfileBody(body)) {
+      res.status(400).json({ message: "Password must be at least 8 characters." });
+      return;
+    }
+
+    const { name, address, password } = body;
+    const updates: UpdateProfileBody = {
       name: name.trim(),
-      address:
-        typeof address === "string" ? address.trim() : currentUser.address,
+      address: address.trim(),
     };
 
-    if (password !== undefined && password !== "") {
-      if (typeof password !== "string" || password.length < 8) {
+    if (password) {
+      if (password.length < 8) {
         res.status(400).json({ message: "Password must be at least 8 characters." });
         return;
       }
