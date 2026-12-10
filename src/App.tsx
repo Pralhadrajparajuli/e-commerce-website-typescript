@@ -1,5 +1,11 @@
-import { useEffect } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import {
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 
 import Header from "./components/Header";
 import Footer from "./components/Footer";
@@ -18,12 +24,58 @@ import Toast from "./components/Toast";
 import useAuthStore from "./store/authStore";
 import useCartStore from "./store/cartStore";
 import useWishlistStore from "./store/wishlistStore";
+import useToastStore from "./store/toastStore";
+import {
+  getGoogleOAuthErrorMessage,
+  readGoogleOAuthCallback,
+} from "./utils/googleOAuth";
 
 const App = () => {
   const token = useAuthStore((state) => state.token);
+  const completeOAuthLogin = useAuthStore((state) => state.completeOAuthLogin);
   const location = useLocation();
+  const navigate = useNavigate();
+  const showToast = useToastStore((state) => state.showToast);
   const hydrateCart = useCartStore((state) => state.hydrate);
   const hydrateWishlist = useWishlistStore((state) => state.hydrate);
+  const processedOAuthHash = useRef<string | null>(null);
+
+  useEffect(() => {
+    const callbackHash = location.hash;
+    if (!callbackHash || processedOAuthHash.current === callbackHash) return;
+
+    const callback = readGoogleOAuthCallback(callbackHash);
+    if (!callback) return;
+
+    processedOAuthHash.current = callbackHash;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${location.pathname}${location.search}`,
+    );
+
+    if ("error" in callback) {
+      showToast(getGoogleOAuthErrorMessage(callback.error), "error");
+      return;
+    }
+
+    void completeOAuthLogin(callback.token).then((result) => {
+      if (!result.success) {
+        showToast(result.message || "Google sign-in failed.", "error");
+        return;
+      }
+
+      navigate("/", { replace: true });
+      showToast("Signed in with Google.");
+    });
+  }, [
+    completeOAuthLogin,
+    location.hash,
+    location.pathname,
+    location.search,
+    navigate,
+    showToast,
+  ]);
 
   useEffect(() => {
     if (!token) {

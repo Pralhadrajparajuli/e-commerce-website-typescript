@@ -19,12 +19,13 @@ import {
   updateProduct,
   deleteProduct,
 } from "../api/productApi";
+import { getRegisteredUsers, type AdminUser } from "../api/adminApi";
 import useToastStore from "../store/toastStore";
 import { getOrders, updateOrderStatus } from "../api/orderApi";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import type { Order, Product, ProductInput, User } from "../types";
+import type { Order, Product, ProductInput } from "../types";
 import { formatNpr } from "../utils/currency";
 
 const productFormSchema = z.object({
@@ -90,7 +91,9 @@ const Admin = () => {
   });
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [ordersError, setOrdersError] = useState("");
+  const [usersError, setUsersError] = useState("");
   const [error, setError] = useState("");
 
   const [showForm, setShowForm] = useState(false);
@@ -111,24 +114,22 @@ const Admin = () => {
     defaultValues: emptyProductForm,
   });
 
-  // Load orders from MongoDB and users from localStorage.
+  // Load admin data from MongoDB.
   useEffect(() => {
     getOrders()
       .then(setOrders)
-      .catch((error) => setError(error.message));
-
-    try {
-      const savedUser = localStorage.getItem("registeredUser");
-
-      if (savedUser) {
-        setUsers([JSON.parse(savedUser) as User]);
-      } else {
-        setUsers([]);
-      }
-    } catch (error) {
-      console.error("Error loading admin data:", error);
-      setError("Unable to load users.");
-    }
+      .catch((error: unknown) =>
+        setOrdersError(
+          error instanceof Error ? error.message : "Unable to load orders.",
+        ),
+      );
+    getRegisteredUsers()
+      .then(setUsers)
+      .catch((error: unknown) =>
+        setUsersError(
+          error instanceof Error ? error.message : "Unable to load users.",
+        ),
+      );
   }, []);
 
   // Reset form
@@ -378,6 +379,13 @@ const Admin = () => {
                   Manage your store products, users and orders.
                 </p>
               </div>
+
+              {(usersError || ordersError) && (
+                <div className="mb-6 space-y-2 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+                  {usersError && <p role="alert">Users: {usersError}</p>}
+                  {ordersError && <p role="alert">Orders: {ordersError}</p>}
+                </div>
+              )}
 
               <div className="grid gap-5 md:grid-cols-3">
                 <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -699,7 +707,11 @@ const Admin = () => {
                 <h2 className="text-xl font-bold">Registered Users</h2>
               </div>
 
-              {users.length === 0 ? (
+              {usersError ? (
+                <p role="alert" className="text-red-600">
+                  {usersError}
+                </p>
+              ) : users.length === 0 ? (
                 <p className="text-gray-500">No registered users found.</p>
               ) : (
                 <div className="overflow-x-auto">
@@ -708,19 +720,50 @@ const Admin = () => {
                       <tr className="border-b text-left text-sm text-gray-500">
                         <th className="px-4 py-4">Name</th>
                         <th className="px-4 py-4">Email</th>
+                        <th className="px-4 py-4">Address</th>
+                        <th className="px-4 py-4">Order history</th>
                       </tr>
                     </thead>
 
                     <tbody>
-                      {users.map((user, index) => (
-                        <tr key={index} className="border-b">
-                          <td className="px-4 py-4 font-semibold">
-                            {user.name}
-                          </td>
+                      {users.map((user) => {
+                        const orderCount = orders.filter(
+                          (order) =>
+                            order.userEmail.toLowerCase() ===
+                            user.email.toLowerCase(),
+                        ).length;
 
-                          <td className="px-4 py-4">{user.email}</td>
-                        </tr>
-                      ))}
+                        return (
+                          <tr key={user.id} className="border-b">
+                            <td className="px-4 py-4 font-semibold">
+                              {user.name}
+                            </td>
+                            <td className="px-4 py-4">{user.email}</td>
+                            <td className="px-4 py-4">
+                              {user.address || "N/A"}
+                            </td>
+                            <td className="px-4 py-4">
+                              {orderCount > 0 ? (
+                                <button
+                                  type="button"
+                                  className="font-semibold text-blue-700 hover:underline"
+                                  aria-label={`View order history for ${user.name}`}
+                                  onClick={() => {
+                                    setOrderUserFilter(user.email);
+                                    setOrderStatusFilter("All");
+                                    setActiveSection("orders");
+                                  }}
+                                >
+                                  View {orderCount} order
+                                  {orderCount === 1 ? "" : "s"}
+                                </button>
+                              ) : (
+                                <span>0 orders</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -769,7 +812,11 @@ const Admin = () => {
                 </select>
               </div>
 
-              {filteredOrders.length === 0 ? (
+              {ordersError ? (
+                <p role="alert" className="text-red-600">
+                  {ordersError}
+                </p>
+              ) : filteredOrders.length === 0 ? (
                 <p className="text-gray-500">No orders found.</p>
               ) : (
                 <div className="space-y-6">

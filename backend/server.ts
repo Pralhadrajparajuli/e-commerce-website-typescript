@@ -12,6 +12,8 @@ import authRoutes from "./routes/authRoutes";
 import userDataRoutes from "./routes/userDataRoutes";
 import orderRoutes from "./routes/orderRoutes";
 import paymentRoutes from "./routes/paymentRoutes";
+import googleOAuthRoutes from "./oauth/googleOAuthRoutes";
+import adminRoutes from "./routes/adminRoutes";
 
 interface ProductInput {
   title: string;
@@ -34,6 +36,8 @@ const isUnknownArray = (value: unknown): value is unknown[] =>
 app.use(cors());
 app.use(express.json());
 app.use("/api/auth", authRoutes);
+app.use("/api/oauth", googleOAuthRoutes);
+app.use("/api/admin", adminRoutes);
 app.use("/api/user-data", userDataRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/orders", orderRoutes);

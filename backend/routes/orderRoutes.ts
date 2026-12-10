@@ -7,6 +7,7 @@ import Order from "../models/Order";
 import Product from "../models/Product";
 import UserOrderView from "../models/UserOrderView";
 import protect from "../middleware/authMiddleware";
+import requireAdmin from "../middleware/adminMiddleware";
 
 type Body = Record<string, unknown>;
 
@@ -193,10 +194,10 @@ const hideMyOrder: RequestHandler = async (req, res, next) => {
 };
 
 router.post("/", protect, createOrder);
-router.get("/", listOrders);
+router.get("/", protect, requireAdmin, listOrders);
 router.get("/mine", protect, listMyOrders);
 router.put("/mine/:id/cancel", protect, cancelMyOrder);
-router.put("/:id/status", updateOrderStatus);
+router.put("/:id/status", protect, requireAdmin, updateOrderStatus);
 router.delete("/mine/:id", protect, hideMyOrder);
 
 export default router;

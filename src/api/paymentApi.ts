@@ -22,6 +22,7 @@ export type PaymentInitiation =
     };
 
 const API_URL = "http://localhost:5001/api/payments";
+const PAYMENT_REQUEST_TIMEOUT_MS = 30_000;
 
 const getErrorMessage = (data: unknown): string | undefined =>
   typeof data === "object" &&
@@ -33,21 +34,32 @@ const getErrorMessage = (data: unknown): string | undefined =>
 
 const post = async <T>(path: string, body: unknown): Promise<T> => {
   const token = localStorage.getItem("token");
-  const response = await fetch(`${API_URL}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-  const data: unknown = await response.json();
+  try {
+    const response = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(PAYMENT_REQUEST_TIMEOUT_MS),
+    });
+    const data: unknown = await response.json();
 
-  if (!response.ok) {
-    throw new Error(getErrorMessage(data) || "Payment request failed.");
+    if (!response.ok) {
+      throw new Error(getErrorMessage(data) || "Payment request failed.");
+    }
+
+    return data as T;
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new Error(
+        "The payment request timed out. Check the backend connection and try again.",
+        { cause: error },
+      );
+    }
+    throw error;
   }
-
-  return data as T;
 };
 
 export const initiatePayment = (

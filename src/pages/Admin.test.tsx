@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import Admin from "./Admin";
 import { addProduct, getProducts, updateProduct } from "../api/productApi";
 import { getOrders } from "../api/orderApi";
-import type { Product } from "../types";
+import { getRegisteredUsers } from "../api/adminApi";
+import type { Order, Product } from "../types";
 
 jest.mock("../api/productApi", () => ({
   getProducts: jest.fn(),
@@ -16,6 +17,10 @@ jest.mock("../api/productApi", () => ({
 jest.mock("../api/orderApi", () => ({
   getOrders: jest.fn(),
   updateOrderStatus: jest.fn(),
+}));
+
+jest.mock("../api/adminApi", () => ({
+  getRegisteredUsers: jest.fn(),
 }));
 
 const existingProduct: Product = {
@@ -31,6 +36,20 @@ const existingProduct: Product = {
   sizes: [],
   stock: 5,
   soldCount: 0,
+};
+
+const existingOrder: Order = {
+  id: 1001,
+  userName: "OAuth User",
+  userEmail: "oauth@example.com",
+  items: [],
+  subtotal: 50,
+  deliveryCharge: 10,
+  total: 60,
+  paymentMethod: "eSewa",
+  paymentStatus: "Paid",
+  orderStatus: "Processing",
+  address: "OAuth address",
 };
 
 const renderAdmin = () => {
@@ -53,8 +72,57 @@ describe("Admin product form validation", () => {
   beforeEach(() => {
     jest.mocked(getProducts).mockReset().mockResolvedValue([]);
     jest.mocked(getOrders).mockReset().mockResolvedValue([]);
+    jest.mocked(getRegisteredUsers).mockReset().mockResolvedValue([]);
     jest.mocked(addProduct).mockReset();
     jest.mocked(updateProduct).mockReset();
+  });
+
+  it("shows all registered users returned by the admin API", async () => {
+    const user = userEvent.setup();
+    jest.mocked(getOrders).mockResolvedValue([existingOrder]);
+    jest.mocked(getRegisteredUsers).mockResolvedValue([
+      {
+        id: 1,
+        name: "First User",
+        email: "first@example.com",
+        address: "First address",
+      },
+      {
+        id: 2,
+        name: "OAuth User",
+        email: "oauth@example.com",
+        address: "OAuth address",
+      },
+    ]);
+
+    renderAdmin();
+    await user.click(await screen.findByRole("button", { name: "Users" }));
+
+    expect(await screen.findByText("OAuth User")).toBeInTheDocument();
+    expect(screen.getByText("oauth@example.com")).toBeInTheDocument();
+    expect(screen.getByText("OAuth address")).toBeInTheDocument();
+    expect(getRegisteredUsers).toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "View order history for OAuth User" }),
+    );
+    expect(await screen.findByText("Order #1001")).toBeInTheDocument();
+    expect(screen.getByText("eSewa")).toBeInTheDocument();
+  });
+
+  it("shows authorization errors instead of claiming there are no users", async () => {
+    const user = userEvent.setup();
+    jest
+      .mocked(getRegisteredUsers)
+      .mockRejectedValue(new Error("Admin access required."));
+
+    renderAdmin();
+    await user.click(await screen.findByRole("button", { name: "Users" }));
+
+    expect(
+      await screen.findByText("Admin access required."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No registered users found.")).toBeNull();
   });
 
   it("shows Zod validation messages instead of adding an invalid product", async () => {

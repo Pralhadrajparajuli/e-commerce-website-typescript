@@ -5,6 +5,7 @@ export interface UserRecord {
   name: string;
   email: string;
   password: string;
+  googleId?: string;
   address: string;
   cart: unknown[];
   wishlist: unknown[];
@@ -22,6 +23,7 @@ const userSchema = new Schema<UserRecord>(
       trim: true,
     },
     password: { type: String, required: true },
+    googleId: { type: String, unique: true, sparse: true, select: false },
     address: { type: String, default: "" },
     cart: { type: [Schema.Types.Mixed], default: [] },
     wishlist: { type: [Schema.Types.Mixed], default: [] },

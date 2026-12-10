@@ -97,6 +97,15 @@ describe("Login registration validation", () => {
     expect(await screen.findByText("Home page")).toBeInTheDocument();
   });
 
+  it("provides a link to start Google sign-in", () => {
+    renderLogin();
+
+    expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute(
+      "href",
+      "http://localhost:5001/api/oauth/google",
+    );
+  });
+
   it("submits valid registration details and navigates to the home page", async () => {
     const user = userEvent.setup();
     renderLogin();

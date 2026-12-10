@@ -6,6 +6,8 @@ import { z } from "zod";
 
 import useAuthStore from "../store/authStore";
 
+const GOOGLE_OAUTH_URL = "http://localhost:5001/api/oauth/google";
+
 const authFormSchema = z
   .object({
     mode: z.enum(["login", "register"]),
@@ -301,6 +303,15 @@ const Login = () => {
                 : "Create Account"}
           </button>
         </form>
+
+        <div className="mt-5">
+          <a
+            href={GOOGLE_OAUTH_URL}
+            className="flex w-full items-center justify-center rounded-lg border border-gray-300 px-4 py-3 font-semibold text-gray-800 transition hover:bg-gray-50"
+          >
+            Continue with Google
+          </a>
+        </div>
 
         {/* SWITCH TEXT */}
         <p className="mt-6 text-center text-sm text-gray-600">

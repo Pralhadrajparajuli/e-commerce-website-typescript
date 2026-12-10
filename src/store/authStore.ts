@@ -5,6 +5,11 @@ import type { AuthResult, User } from "../types";
 
 const API_URL = "http://localhost:5001/api/auth";
 
+interface AuthenticatedUserResponse {
+  user?: unknown;
+  message?: unknown;
+}
+
 interface UpdateProfileInput {
   name: string;
   address: string;
@@ -28,8 +33,28 @@ interface AuthState {
   ) => Promise<AuthResult>;
   updateProfile: (input: UpdateProfileInput) => Promise<AuthResult>;
   login: (email: string, password: string) => Promise<AuthResult>;
+  completeOAuthLogin: (token: string) => Promise<AuthResult>;
   logout: () => void;
 }
+
+const isUser = (value: unknown): value is User =>
+  typeof value === "object" &&
+  value !== null &&
+  "name" in value &&
+  typeof value.name === "string" &&
+  "email" in value &&
+  typeof value.email === "string" &&
+  (!("address" in value) ||
+    value.address === undefined ||
+    typeof value.address === "string");
+
+const getResponseMessage = (data: unknown, fallback: string): string =>
+  typeof data === "object" &&
+  data !== null &&
+  "message" in data &&
+  typeof data.message === "string"
+    ? data.message
+    : fallback;
 
 const useAuthStore = create<AuthState>((set) => ({
   // Restore user and token after page refresh
@@ -138,6 +163,47 @@ const useAuthStore = create<AuthState>((set) => ({
         user: data.user,
         token: data.token,
       });
+      await Promise.all([
+        useCartStore.getState().hydrate(),
+        useWishlistStore.getState().hydrate(),
+      ]);
+
+      return { success: true };
+    } catch {
+      return {
+        success: false,
+        message: "Unable to connect to the server.",
+      };
+    }
+  },
+
+  completeOAuthLogin: async (token) => {
+    try {
+      const response = await fetch(`${API_URL}/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data: AuthenticatedUserResponse = await response.json();
+
+      if (!response.ok) {
+        return {
+          success: false,
+          message: getResponseMessage(data, "Google sign-in failed."),
+        };
+      }
+
+      if (!isUser(data.user)) {
+        return {
+          success: false,
+          message: "The server returned an invalid user profile.",
+        };
+      }
+
+      localStorage.setItem("user", JSON.stringify(data.user));
+      localStorage.setItem("token", token);
+      set({ user: data.user, token });
+
       await Promise.all([
         useCartStore.getState().hydrate(),
         useWishlistStore.getState().hydrate(),
